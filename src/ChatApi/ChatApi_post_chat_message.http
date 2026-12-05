@@ -1,0 +1,10 @@
+@ChatApi_HostAddress = http://localhost:5080
+
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+
+{
+  "message": "Hello there!"
+}
+
+###
