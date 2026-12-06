@@ -37,6 +37,8 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     // One Mapster config holds the IRegister rules of both layers.
     var config = new TypeAdapterConfig();
     config.Scan(typeof(BusinessLogicServiceCollectionExtensions).Assembly, typeof(Program).Assembly);
+    // Compile every registered pair now, so a broken rule fails at startup instead of on the first request.
+    config.Compile();
     services.AddSingleton(config);
     services.AddScoped<IMapper, ServiceMapper>();
 }
