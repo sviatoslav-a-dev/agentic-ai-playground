@@ -1,0 +1,39 @@
+using ChatApi.BusinessLogic.Bookings;
+using ChatApi.BusinessLogic.ClassSessions;
+using ChatApi.DataAccess.Entities;
+using Mapster;
+using BookingStatus = ChatApi.BusinessLogic.Bookings.BookingStatus;
+using EntityBookingStatus = ChatApi.DataAccess.Entities.BookingStatus;
+
+namespace ChatApi.BusinessLogic.Mapping;
+
+/// <summary>Mapster rules from DataAccess entities to BusinessLogic results. Used in memory only, never inside EF queries.</summary>
+public sealed class BusinessLogicMappingRegister : IRegister
+{
+    public void Register(TypeAdapterConfig config)
+    {
+        // Entity times are UTC (UtcDateTimeConverter), so they are returned with a zero offset.
+        config.NewConfig<DateTime, DateTimeOffset>()
+            .MapWith(src => new DateTimeOffset(DateTime.SpecifyKind(src, DateTimeKind.Utc)));
+
+        config.NewConfig<EntityBookingStatus, BookingStatus>()
+            .EnumMappingStrategy(EnumMappingStrategy.ByName);
+        config.NewConfig<BookingStatus, EntityBookingStatus>()
+            .EnumMappingStrategy(EnumMappingStrategy.ByName);
+
+        config.NewConfig<Booking, MemberBooking>()
+            .Map(dest => dest.BookingId, src => src.Id)
+            .Map(dest => dest.ClassName, src => src.ClassSession.GymClass.Name)
+            .Map(dest => dest.StartsAt, src => src.ClassSession.StartsAt)
+            .Map(dest => dest.EndsAt, src => src.ClassSession.EndsAt)
+            .Map(dest => dest.Room, src => src.ClassSession.Room)
+            .Map(dest => dest.TrainerName, src => src.ClassSession.Trainer.FirstName + " " + src.ClassSession.Trainer.LastName);
+
+        // Bookings must hold only the live (non-cancelled) bookings; ClassSessionService loads them that way.
+        config.NewConfig<ClassSession, ClassSessionSummary>()
+            .Map(dest => dest.ClassSessionId, src => src.Id)
+            .Map(dest => dest.ClassName, src => src.GymClass.Name)
+            .Map(dest => dest.TrainerName, src => src.Trainer.FirstName + " " + src.Trainer.LastName)
+            .Map(dest => dest.FreePlaces, src => Math.Max(0, src.Capacity - src.Bookings.Count));
+    }
+}

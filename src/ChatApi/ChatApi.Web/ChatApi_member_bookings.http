@@ -1,0 +1,117 @@
+### Manual checks for ADR 0003 against the seeded gym database (run the app in Development first).
+### Seeded members: 1-9 have an active membership; 10 (expired), 11 (cancelled) and 12 (none) do not.
+### Session ids depend on the seeding day: run the searches first and set the variables below.
+### Times are UTC; encode a "+" offset in a query string as %2B (e.g. 2026-12-07T08:00:00%2B01:00).
+
+@ChatApi_HostAddress = http://localhost:5080
+@memberId = 1
+# An upcoming session with free places, from the search below.
+@sessionId = 11
+# The upcoming Strength Fundamentals session with freePlaces = 0.
+@fullSessionId = 12
+# The second upcoming Yoga session; it is cancelled, so the search skips it (the gap in the Yoga results).
+@cancelledSessionId = 17
+# A past session, e.g. one of member 1's Attended bookings.
+@pastSessionId = 1
+
+### Search sessions starting tomorrow (from now + 1 day to now + 2 days)
+GET {{ChatApi_HostAddress}}/class-sessions?from={{$datetime iso8601 1 d}}&to={{$datetime iso8601 2 d}}
+
+### Search all upcoming sessions (from defaults to now)
+GET {{ChatApi_HostAddress}}/class-sessions
+
+### Search upcoming Yoga sessions only
+GET {{ChatApi_HostAddress}}/class-sessions?gymClassId=2
+
+### 400: from >= to
+GET {{ChatApi_HostAddress}}/class-sessions?from={{$datetime iso8601 2 d}}&to={{$datetime iso8601 1 d}}
+
+### List all bookings of the member, ordered by session start
+GET {{ChatApi_HostAddress}}/members/{{memberId}}/bookings
+
+### List only Booked and Cancelled bookings
+GET {{ChatApi_HostAddress}}/members/{{memberId}}/bookings?statuses=Booked&statuses=Cancelled
+
+### List bookings for sessions starting in the next 7 days (startDate inclusive, endDate exclusive)
+GET {{ChatApi_HostAddress}}/members/{{memberId}}/bookings?startDate={{$datetime iso8601}}&endDate={{$datetime iso8601 7 d}}
+
+### 400: unknown status
+GET {{ChatApi_HostAddress}}/members/{{memberId}}/bookings?statuses=Foo
+
+### 400: startDate >= endDate
+GET {{ChatApi_HostAddress}}/members/{{memberId}}/bookings?startDate={{$datetime iso8601 1 d}}&endDate={{$datetime iso8601 1 d}}
+
+### 404: unknown member
+GET {{ChatApi_HostAddress}}/members/999/bookings
+
+### 201: book the session
+POST {{ChatApi_HostAddress}}/members/{{memberId}}/bookings
+Content-Type: application/json
+
+{
+  "classSessionId": {{sessionId}}
+}
+
+### 409: book the same session again
+POST {{ChatApi_HostAddress}}/members/{{memberId}}/bookings
+Content-Type: application/json
+
+{
+  "classSessionId": {{sessionId}}
+}
+
+### 409: the session is full (member 9 holds no booking for it in the seed data)
+POST {{ChatApi_HostAddress}}/members/9/bookings
+Content-Type: application/json
+
+{
+  "classSessionId": {{fullSessionId}}
+}
+
+### 422: the session is cancelled
+POST {{ChatApi_HostAddress}}/members/{{memberId}}/bookings
+Content-Type: application/json
+
+{
+  "classSessionId": {{cancelledSessionId}}
+}
+
+### 422: the session has already started
+POST {{ChatApi_HostAddress}}/members/{{memberId}}/bookings
+Content-Type: application/json
+
+{
+  "classSessionId": {{pastSessionId}}
+}
+
+### 422: the member has no active membership (10 expired, 11 cancelled, 12 none)
+POST {{ChatApi_HostAddress}}/members/10/bookings
+Content-Type: application/json
+
+{
+  "classSessionId": {{sessionId}}
+}
+
+### 404: unknown member
+POST {{ChatApi_HostAddress}}/members/999/bookings
+Content-Type: application/json
+
+{
+  "classSessionId": {{sessionId}}
+}
+
+### 404: unknown session
+POST {{ChatApi_HostAddress}}/members/{{memberId}}/bookings
+Content-Type: application/json
+
+{
+  "classSessionId": 999999
+}
+
+### 400: missing classSessionId
+POST {{ChatApi_HostAddress}}/members/{{memberId}}/bookings
+Content-Type: application/json
+
+{}
+
+###

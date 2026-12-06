@@ -1,10 +1,14 @@
+using System.Text.Json.Serialization;
 using ChatApi.BusinessLogic;
 using ChatApi.DataAccess;
 using ChatApi.DataAccess.Seeding;
+using Mapster;
+using MapsterMapper;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 
 ConfigureServices(builder.Services, builder.Configuration, builder.Environment);
@@ -29,4 +33,10 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     // A relative SQLite file path is resolved against the content root, not the current directory.
     services.AddDataAccess(connectionString, environment.ContentRootPath);
     services.AddBusinessLogic();
+
+    // One Mapster config holds the IRegister rules of both layers.
+    var config = new TypeAdapterConfig();
+    config.Scan(typeof(BusinessLogicServiceCollectionExtensions).Assembly, typeof(Program).Assembly);
+    services.AddSingleton(config);
+    services.AddScoped<IMapper, ServiceMapper>();
 }
