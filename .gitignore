@@ -55,3 +55,8 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# SQLite sample database (generated at startup, see docs/adr/0001)
+*.db
+*.db-shm
+*.db-wal
