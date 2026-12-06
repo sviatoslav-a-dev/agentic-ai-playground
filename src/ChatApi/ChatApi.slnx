@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="ChatApi.BusinessLogic/ChatApi.BusinessLogic.csproj" />
+  <Project Path="ChatApi.DataAccess/ChatApi.DataAccess.csproj" />
+  <Project Path="ChatApi.Web/ChatApi.Web.csproj" />
+</Solution>

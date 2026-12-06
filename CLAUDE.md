@@ -8,39 +8,43 @@ A playground for building a .NET Web API that connects to an AI chatbot and perf
 
 ## Commands
 
-Run from the repo root (solution file is `ChatApi.slnx`, the new XML solution format; it needs a recent .NET SDK, and the project targets `net10.0`).
+Run from the repo root (solution file is `src/ChatApi/ChatApi.slnx`, the new XML solution format; it needs a recent .NET SDK, and all projects target `net10.0`). `dotnet-tools.json` stays at the repo root.
 
 ```bash
-dotnet build ChatApi.slnx
-dotnet run --project src/ChatApi          # http://localhost:5080 (launchSettings "http" profile, Development env)
+dotnet build src/ChatApi/ChatApi.slnx
+dotnet run --project src/ChatApi/ChatApi.Web   # http://localhost:5080 (launchSettings "http" profile, Development env)
 
-dotnet tool restore                       # installs dotnet-ef from dotnet-tools.json
-dotnet ef migrations add <Name> --project src/ChatApi --output-dir Data/Migrations
-dotnet ef migrations has-pending-model-changes --project src/ChatApi
+dotnet tool restore                            # installs dotnet-ef from dotnet-tools.json
+dotnet ef migrations add <Name> --project src/ChatApi/ChatApi.DataAccess --startup-project src/ChatApi/ChatApi.Web --output-dir Migrations
+dotnet ef migrations has-pending-model-changes --project src/ChatApi/ChatApi.DataAccess --startup-project src/ChatApi/ChatApi.Web
 ```
 
 - Gym database: SQLite file at `<repo root>/data/gym.db` (gitignored). In Development, startup applies migrations and seeds an empty database. To reset the sample data, stop the app, delete `data/gym.db*` and start it again.
-- Manual request: [src/ChatApi/ChatApi_post_chat_message.http](src/ChatApi/ChatApi_post_chat_message.http) (`POST /chat/message` with `{ "message": "..." }`).
+- Manual request: [src/ChatApi/ChatApi.Web/ChatApi_post_chat_message.http](src/ChatApi/ChatApi.Web/ChatApi_post_chat_message.http) (`POST /chat/message` with `{ "message": "..." }`).
 - OpenAPI document is served only in Development, at `/openapi/v1.json`.
 - There is no test project yet.
 
 ## Architecture
 
-- Single ASP.NET Core project, [src/ChatApi](src/ChatApi), using MVC controllers (`AddControllers` + `MapControllers`), not minimal APIs.
-- DI registrations live in the local `ConfigureServices` function at the bottom of [Program.cs](src/ChatApi/Program.cs). Add new services there.
-- Request and response DTOs are `sealed record`s in `Models/`. Validation is done with DataAnnotations on record parameters; `[ApiController]` returns a 400 `ValidationProblemDetails` automatically.
-- Persistence follows [ADR 0001](docs/adr/0001-use-sqlite-with-ef-core-for-gym-erp-sample-db.md): EF Core with SQLite, gym ERP domain (members, membership plans, memberships, trainers, class types, class sessions, bookings). Everything lives in `Data/`:
-  - `GymDbContext` (scoped, registered in `ConfigureServices`; never inject it into singletons), `Entities/`, and one `IEntityTypeConfiguration` per entity in `Configurations/`.
+- N-tier layout per [ADR 0002](docs/adr/0002-split-chatapi-into-web-business-logic-and-data-access-projects.md), three projects under [src/ChatApi](src/ChatApi); namespaces follow project names:
+  - [ChatApi.Web](src/ChatApi/ChatApi.Web) (`Microsoft.NET.Sdk.Web`): MVC controllers (`AddControllers` + `MapControllers`, not minimal APIs), `Models/` DTOs, `Program.cs`, `appsettings.json`, launch settings, `UserSecretsId`. It is the EF Core startup project.
+  - [ChatApi.BusinessLogic](src/ChatApi/ChatApi.BusinessLogic): services the controllers (and later the agent's tool calls) call, e.g. `Chat/IChatService`. Has its own result types and never references Web DTOs.
+  - [ChatApi.DataAccess](src/ChatApi/ChatApi.DataAccess): EF Core and SQLite. References no other project and must not depend on ASP.NET Core.
+  - References: Web → BusinessLogic → DataAccess. Web references DataAccess only for composition in `Program.cs`. Controllers use BusinessLogic services, never `GymDbContext`; the compiler does not enforce this, so check it in review.
+- DI composition root: the local `ConfigureServices` function at the bottom of [Program.cs](src/ChatApi/ChatApi.Web/Program.cs) calls `AddDataAccess(connectionString, contentRootPath)` and `AddBusinessLogic()`. Register new library services inside those extensions (`DataAccessServiceCollectionExtensions`, `BusinessLogicServiceCollectionExtensions`); Web-only services go in `ConfigureServices`.
+- Request and response DTOs are `sealed record`s in `ChatApi.Web/Models/`. Validation is done with DataAnnotations on record parameters; `[ApiController]` returns a 400 `ValidationProblemDetails` automatically. Controllers map BusinessLogic results to these DTOs.
+- Persistence follows [ADR 0001](docs/adr/0001-use-sqlite-with-ef-core-for-gym-erp-sample-db.md): EF Core with SQLite, gym ERP domain (members, membership plans, memberships, trainers, class types, class sessions, bookings). Everything lives in `ChatApi.DataAccess`:
+  - `GymDbContext` (scoped, registered by `AddDataAccess`; never inject it into singletons), `Entities/`, and one `IEntityTypeConfiguration` per entity in `Configurations/`.
   - `Migrations/` are committed and are the source of truth for the schema. Change the model, then add a migration; never edit the database by hand.
   - `Seeding/GymSeedData.cs` holds the hand-written sample data, with dates relative to the seeding time; `GymDataSeeder` inserts it only into an empty database.
-  - `GymDatabaseInitializer.InitializeGymDatabaseAsync` (migrate + seed) runs only in Development. Don't carry it into production setups.
-  - The connection string `ConnectionStrings:GymDb` is relative to the content root (`src/ChatApi`) and resolved in `ConfigureServices`.
+  - `GymDatabaseInitializer.InitializeGymDatabaseAsync` (an `IServiceProvider` extension: migrate + seed) is called from `Program.cs` only in Development. Don't carry it into production setups.
+  - The connection string `ConnectionStrings:GymDb` (`Data Source=../../../data/gym.db`) is relative to the Web content root (`src/ChatApi/ChatApi.Web`); `AddDataAccess` resolves it against the path it is given.
   - Model-wide conventions in `GymDbContext.ConfigureConventions`: `decimal` is stored as SQLite REAL (double) so it can be sorted and compared in SQL; `DateTime` values are UTC (`UtcDateTimeConverter`) without a `Utc` suffix in names; enums are stored as strings.
   - All foreign keys use `DeleteBehavior.Restrict`. A filtered unique index on `Bookings(MemberId, ClassSessionId)` (ignoring cancelled bookings) prevents double booking.
-- `UserSecretsId` is set in the csproj. Put secrets such as API keys in `dotnet user-secrets`, not in `appsettings.json`.
+- `UserSecretsId` is set in `ChatApi.Web.csproj`. Put secrets such as API keys in `dotnet user-secrets`, not in `appsettings.json`.
 
 ## Conventions
 
-- `<Nullable>enable</Nullable>` with `<WarningsAsErrors>Nullable</WarningsAsErrors>`: nullable warnings fail the build.
+- Every csproj sets `<Nullable>enable</Nullable>` with `<WarningsAsErrors>Nullable</WarningsAsErrors>` (nullable warnings fail the build) and `<ImplicitUsings>enable</ImplicitUsings>`. Class libraries need explicit `using Microsoft.Extensions.*` lines.
 - Use file-scoped namespaces and `sealed` classes and records, as the existing code does.
 - Architecture Decision Records go in `docs/adr/` and follow the MADR template in [template/adr-template.md](template/adr-template.md). Always create them with the `adr` skill ([.claude/skills/adr/SKILL.md](.claude/skills/adr/SKILL.md)), which handles numbering, clarifying questions, alignment checks and superseding.
