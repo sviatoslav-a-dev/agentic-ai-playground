@@ -16,7 +16,7 @@ Follow these phases in order. Do not write any file before phase 5.
 
 - Read `template/adr-template.md`. It is the only source for the ADR's structure.
 - List `docs/adr/`. For every existing ADR, read its front matter (`status`, `date`) and title. Read the full text of any ADR whose topic touches the new decision.
-- Read `CLAUDE.md`, then the code the decision affects (for example `src/ChatApi/Program.cs`, the csproj, controllers or services). You need to know how the project works today, not only what the user says.
+- Read `CLAUDE.md`, then the code the decision affects (for example `src/ChatApi/Program.cs`, the csproj, controllers or services). You need to know how the project works today, not only what the user says. This knowledge is for judging the decision and its fit; it does not go into the ADR as file lists or code (see "What belongs in the ADR" in phase 5).
 
 ## 2. Analyze the prompt and find the gaps
 
@@ -46,7 +46,7 @@ Mark each section as **given**, **inferable** (you can fill it from the code or 
 
 Report your findings to the user in a short list:
 
-1. **Project fit:** does the decision fit the current code and conventions in `CLAUDE.md` (target framework, DI setup in `Program.cs`, nullable-as-errors, and so on)? Name any code that would have to change.
+1. **Project fit:** does the decision fit the current code and conventions in `CLAUDE.md` (target framework, DI setup in `Program.cs`, nullable-as-errors, and so on)? Name any code that would have to change. This list is for the user in this conversation, not for the ADR.
 2. **Conflicts with existing ADRs:** for each ADR whose status is `accepted` or `proposed`, classify the relationship as:
    - **contradicts:** the new decision replaces it. It will be marked superseded.
    - **overlaps:** it partly conflicts. Ask the user whether to supersede it, narrow the new ADR, or record both.
@@ -62,6 +62,17 @@ If the decision does not fit the project, say so plainly and ask whether to adju
 - **Inferred content:** where you filled a section from the code or by inference rather than from the user, keep it factual. Don't invent stakeholders, metrics or benchmarks.
 - **Supersession links:** if the ADR supersedes others, add a line under "More Information" for each: `Supersedes [ADR-NNNN](NNNN-title.md).`
 
+### What belongs in the ADR
+
+An ADR records *what* was decided and *why*: the problem, the forces, the options, the choice and its consequences. It is read long after the code has changed, so it must stay true when files are renamed or refactored. Implementation detail goes stale quickly, buries the reasoning, and turns the ADR into a task list that nobody updates. Keep the document at the level of the decision.
+
+- **Keep:** the problem and its constraints; the technologies, patterns or boundaries being chosen between (naming a library, protocol, host or layer is fine when it *is* the decision, e.g. "Microsoft.Extensions.AI" or "the server keeps no conversation state"); architectural rules that follow from the choice (e.g. "controllers do not depend on the model provider"); trade-offs and risks; follow-up decisions left open; links to related ADRs.
+- **Leave out:** which files, classes, methods, packages or config keys to add or change; code snippets and DI registration calls; request/response bodies and DTO fields; step-by-step setup or migration instructions; shell commands. Don't add sections the template doesn't have, such as "Implementation outline", "Implementation plan" or "Code changes".
+- **Confirmation** states *how* compliance is checked, at the decision level, e.g. "code review checks that only the business layer talks to the model host" or "an architecture test checks that the data layer has no ASP.NET Core dependency". Don't write test scripts, command lines or manual request steps there.
+- **Test:** for each sentence, ask "would this still be true and useful after a refactoring that keeps the decision?" If not, it belongs in the code, a spec, or your phase 7 report, not in the ADR.
+
+The user may still want the implementation notes. Give them in chat in phase 7 instead of the document.
+
 ## 6. Update superseded ADRs
 
 For each ADR the user confirmed in phase 4:
@@ -71,4 +82,4 @@ For each ADR the user confirmed in phase 4:
 
 ## 7. Finish
 
-Tell the user the new file's path, its status, which ADRs were superseded, and any code changes from phase 4 that the decision implies. Don't make those code changes unless the user asks.
+Tell the user the new file's path, its status and which ADRs were superseded. Then, in the chat (not in the ADR), outline the implementation the decision implies: the code changes from phase 4, which files and projects they touch, configuration and setup steps, and how to verify them. Don't make those code changes unless the user asks.
