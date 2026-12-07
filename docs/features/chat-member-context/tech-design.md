@@ -1,5 +1,5 @@
 ---
-status: approved
+status: implemented
 date: 2026-12-07
 spec: spec.md
 adrs: [ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0008]
@@ -188,16 +188,17 @@ All tests are manual requests in the `.http` files against the seeded database, 
 
 ## Tasks
 
-- [ ] Add `Members/IMemberService.cs` and `Members/MemberService.cs` in BusinessLogic, and register `IMemberService` as scoped in `ConfigureBusinessLogic` (`BusinessLogicServiceCollectionExtensions.cs`). Build. (R1, R2)
-- [ ] Add `Chat/Models/ChatRequestContext.cs`, `Chat/Models/ChatBlock.cs` and `Chat/Models/ChatProposedAction.cs`. Extend `Chat/Models/ChatReply.cs`, change `IChatService` and `ChatService` to take the context and return `[]` and `null`, and pass a placeholder context from `ChatController` for now so the solution builds. Build. (R4, R5)
-- [ ] Add `Models/ChatBlockResponse.cs` and `Models/ChatProposedActionResponse.cs`, extend `Models/ChatMessageResponse.cs`, and declare the new pairs in `Mapping/WebMappingRegister.cs`. Build, start the app (which runs `config.Compile()`), and check that a 200 body has `"blocks": []` and `"proposedAction": null`. (R5, R6)
-- [ ] Add `Authentication/MemberIdAuthenticationDefaults.cs`, `Authentication/MemberIdHeader.cs` and `Authentication/ClaimsPrincipalExtensions.cs` in Web. Build. (R2, R6)
-- [ ] Add `Authentication/MemberIdAuthenticationHandler.cs`. In `Program.cs`, set the `SuppressAutoDefaultScheme` switch, and register authentication, the scheme and authorization in `ConfigureServices`. Add `UseAuthentication` and `UseAuthorization` before `MapControllers`. Build. (R2, R7)
-- [ ] In `ChatController.SendMessage`, add `[Authorize(AuthenticationSchemes = …)]` and the 401 `ProducesResponseType`, and replace the placeholder with `new ChatRequestContext(User.GetMemberId())`. Build, then send "Valid member gets a reply", "Missing header", "Unknown member" and both R7 requests. (R1, R2, R4, R7)
-- [ ] Update `sample-requests/ChatApi_post_chat_message.http`: add `X-Member-Id: 1` to the existing requests, one request per acceptance criterion, and a comment with the curl command for the duplicated header. Add the scope-check request to `sample-requests/ChatApi_member_bookings.http`. (R1–R7)
-- [ ] Build the solution: `dotnet build src/ChatApi/ChatApi.slnx` succeeds with nullable warnings as errors.
-- [ ] Schema check: `dotnet ef migrations has-pending-model-changes --project src/ChatApi/ChatApi.DataAccess --startup-project src/ChatApi/ChatApi.Web` reports no changes, and no migration is added.
-- [ ] Review checks from the ADR Confirmation sections:
+- [x] Add `Members/IMemberService.cs` and `Members/MemberService.cs` in BusinessLogic, and register `IMemberService` as scoped in `ConfigureBusinessLogic` (`BusinessLogicServiceCollectionExtensions.cs`). Build. (R1, R2)
+- [x] Add `Chat/Models/ChatRequestContext.cs`, `Chat/Models/ChatBlock.cs` and `Chat/Models/ChatProposedAction.cs`. Extend `Chat/Models/ChatReply.cs`, change `IChatService` and `ChatService` to take the context and return `[]` and `null`, and pass a placeholder context from `ChatController` for now so the solution builds. Build. (R4, R5)
+- [x] Add `Models/ChatBlockResponse.cs` and `Models/ChatProposedActionResponse.cs`, extend `Models/ChatMessageResponse.cs`, and declare the new pairs in `Mapping/WebMappingRegister.cs`. Build, start the app (which runs `config.Compile()`), and check that a 200 body has `"blocks": []` and `"proposedAction": null`. (R5, R6)
+- [x] Add `Authentication/MemberIdAuthenticationDefaults.cs`, `Authentication/MemberIdHeader.cs` and `Authentication/ClaimsPrincipalExtensions.cs` in Web. Build. (R2, R6)
+- [x] Add `Authentication/MemberIdAuthenticationHandler.cs`. In `Program.cs`, set the `SuppressAutoDefaultScheme` switch, and register authentication, the scheme and authorization in `ConfigureServices`. Add `UseAuthentication` and `UseAuthorization` before `MapControllers`. Build. (R2, R7)
+  - Deviation: the handler takes MVC's `ProblemDetailsFactory` as a fifth constructor parameter, because the challenge needs it and the signature above did not say where it comes from. Agreed with the user during implementation.
+- [x] In `ChatController.SendMessage`, add `[Authorize(AuthenticationSchemes = …)]` and the 401 `ProducesResponseType`, and replace the placeholder with `new ChatRequestContext(User.GetMemberId())`. Build, then send "Valid member gets a reply", "Missing header", "Unknown member" and both R7 requests. (R1, R2, R4, R7)
+- [x] Update `sample-requests/ChatApi_post_chat_message.http`: add `X-Member-Id: 1` to the existing requests, one request per acceptance criterion, and a comment with the curl command for the duplicated header. Add the scope-check request to `sample-requests/ChatApi_member_bookings.http`. (R1–R7)
+- [x] Build the solution: `dotnet build src/ChatApi/ChatApi.slnx` succeeds with nullable warnings as errors.
+- [x] Schema check: `dotnet ef migrations has-pending-model-changes --project src/ChatApi/ChatApi.DataAccess --startup-project src/ChatApi/ChatApi.Web` reports no changes, and no migration is added.
+- [x] Review checks from the ADR Confirmation sections:
   - ADR-0007: only `SendMessage` requires the scheme; it is not the default scheme; the REST routes stay anonymous. The controller takes the caller only from `User`, never from the raw header. The handler checks existence through `IMemberService`, not through DataAccess or `GymDbContext`.
   - ADR-0003, ADR-0007: `MemberService` and `ChatService` use no `HttpContext`, headers, claims or ASP.NET Core types, and BusinessLogic references no Web DTO. No model message contains the member id.
   - ADR-0008: blocks and the proposed action come from BusinessLogic types, not from model text. The proposed action has no id or token. The controller maps through `IMapper`.
@@ -205,8 +206,9 @@ All tests are manual requests in the `.http` files against the seeded database, 
   - ADR-0002: controllers use no Microsoft.Extensions.AI types and never `GymDbContext`.
   - ADR-0006: `MemberService` reaches data only through `IMemberRepository`.
   - No API key is in a committed file.
-- [ ] Run the whole Test Plan.
-- [ ] Update the docs:
+- [x] Run the whole Test Plan.
+  - Note: "Model failure with a valid member" (503, host stopped) was not run; the user accepted it as unverified. Every other case passed; the "host stopped" 401 cases ran with the host up, where a 401 still shows the model was not called.
+- [x] Update the docs:
   - `docs/architecture/overview.md`:
     - Purpose and Scope: the chat caller is identified by `X-Member-Id`, and there is still no real authentication.
     - Technology Stack: an Authentication row for the `X-Member-Id` scheme on chat only (ADR-0007).

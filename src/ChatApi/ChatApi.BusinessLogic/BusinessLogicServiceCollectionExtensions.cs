@@ -5,6 +5,7 @@ using ChatApi.BusinessLogic.Chat;
 using ChatApi.BusinessLogic.Chat.Models;
 using ChatApi.BusinessLogic.ClassSessions;
 using ChatApi.BusinessLogic.ClassSessions.Models;
+using ChatApi.BusinessLogic.Members;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -25,6 +26,7 @@ public static class BusinessLogicServiceCollectionExtensions
         services.AddScoped<IChatService, ChatService>();
         services.AddScoped<IBookingService, BookingService>();
         services.AddScoped<IClassSessionService, ClassSessionService>();
+        services.AddScoped<IMemberService, MemberService>();
 
         return services;
     }

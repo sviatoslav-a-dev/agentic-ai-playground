@@ -1,5 +1,5 @@
 ---
-status: approved
+status: implemented
 date: 2026-12-07
 owner: Sviatoslav.A
 adrs: [ADR-0003, ADR-0005, ADR-0007, ADR-0008]

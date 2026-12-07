@@ -4,8 +4,14 @@ using ChatApi.BusinessLogic.Chat;
 using ChatApi.BusinessLogic.Chat.Models;
 using ChatApi.DataAccess;
 using ChatApi.DataAccess.Seeding;
+using ChatApi.Web.Authentication;
 using Mapster;
 using MapsterMapper;
+using Microsoft.AspNetCore.Authentication;
+
+// The X-Member-Id scheme is the only registered scheme, and ASP.NET Core would make it the default, so it would run on
+// every request. ADR 0007 limits it to the chat endpoint. Set the switch before any service is built.
+AppContext.SetSwitch("Microsoft.AspNetCore.Authentication.SuppressAutoDefaultScheme", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,6 +28,10 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     await app.Services.InitializeGymDatabaseAsync();
 }
+
+// Authorization runs before MVC model binding, so a bad X-Member-Id gets only the 401 (R7).
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 
@@ -49,4 +59,9 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     config.Compile();
     services.AddSingleton(config);
     services.AddScoped<IMapper, ServiceMapper>();
+
+    // The X-Member-Id stand-in for real authentication (ADR 0007). No default scheme: only actions that name it run it.
+    services.AddAuthentication()
+        .AddScheme<AuthenticationSchemeOptions, MemberIdAuthenticationHandler>(MemberIdAuthenticationDefaults.Scheme, null);
+    services.AddAuthorization();
 }

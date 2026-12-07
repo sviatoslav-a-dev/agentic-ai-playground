@@ -20,6 +20,10 @@ GET {{ChatApi_HostAddress}}/class-sessions?from={{$datetime iso8601 1 d}}&to={{$
 ### Search all upcoming sessions (from defaults to now)
 GET {{ChatApi_HostAddress}}/class-sessions
 
+### 200: the X-Member-Id scheme does not run on REST routes, so an invalid value is ignored (ADR 0007 scope)
+GET {{ChatApi_HostAddress}}/class-sessions
+X-Member-Id: abc
+
 ### Search upcoming Yoga sessions only
 GET {{ChatApi_HostAddress}}/class-sessions?gymClassId=2
 

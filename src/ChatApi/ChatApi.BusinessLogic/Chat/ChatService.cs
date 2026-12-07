@@ -22,7 +22,9 @@ public sealed class ChatService(IChatClient chatClient, ILogger<ChatService> log
     private const string ModelUnavailableReason =
         "The chat model did not respond. Check that the model host (Ollama by default) is running and the configured model is pulled.";
 
-    public async Task<ChatResult> SendMessageAsync(string message, IReadOnlyList<ChatTurn> history, CancellationToken ct = default)
+    // The context identifies the caller for later tools; it is never put into the messages (R4, ADR 0007).
+    public async Task<ChatResult> SendMessageAsync(ChatRequestContext context, string message, IReadOnlyList<ChatTurn> history,
+        CancellationToken ct = default)
     {
         List<ChatMessage> messages =
         [
@@ -45,7 +47,8 @@ public sealed class ChatService(IChatClient chatClient, ILogger<ChatService> log
             return ChatResult.ModelUnavailable(ModelUnavailableReason);
         }
 
-        return ChatResult.Success(new ChatReply(response.Text, DateTimeOffset.UtcNow));
+        // No feature fills blocks or proposes actions yet (ADR 0008).
+        return ChatResult.Success(new ChatReply(response.Text, DateTimeOffset.UtcNow, Blocks: [], ProposedAction: null));
     }
 
     private static ChatRole ToChatRole(ChatTurnRole role) => role switch
