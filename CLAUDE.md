@@ -57,4 +57,14 @@ dotnet ef migrations has-pending-model-changes --project src/ChatApi/ChatApi.Dat
 
 - Every csproj sets `<Nullable>enable</Nullable>` with `<WarningsAsErrors>Nullable</WarningsAsErrors>` (nullable warnings fail the build) and `<ImplicitUsings>enable</ImplicitUsings>`. Class libraries need explicit `using Microsoft.Extensions.*` lines.
 - Use file-scoped namespaces and `sealed` classes and records, as the existing code does.
-- Architecture Decision Records go in `docs/adr/` and follow the MADR template in [template/adr-template.md](template/adr-template.md). Always create them with the `adr` skill ([.claude/skills/adr/SKILL.md](.claude/skills/adr/SKILL.md)), which handles numbering, clarifying questions, alignment checks and superseding.
+
+## Documentation
+
+- [docs/README.md](docs/README.md) is the map of the documentation: which document answers which question, the folder layout, the templates and the feature workflow. Read it before creating or changing a document.
+- Create these documents with their skills, never by hand: `adr` for Architecture Decision Records in `docs/adr/` (it handles numbering, clarifying questions, alignment checks and superseding), `spec` for feature specs and `tech-design` for technical designs in `docs/features/<feature>/`. Implement a feature from its approved technical design with `implement`.
+- Keep the documents true in the same change as the code. Code review checks these rules:
+  - A change to the project structure must update `docs/architecture/` (the overview and the affected C4 file). Structure means projects and project references, containers and data stores, external systems, and the services and components of a layer. While `docs/architecture/` does not exist yet, name the missing update in the change summary instead.
+  - A change to a feature's behavior must update the feature's `spec.md`, or the change summary must say that the feature has no spec yet.
+  - A change to a command, a convention or an architecture rule must update this file.
+  - ADRs are not edited. A changed decision gets a new ADR that supersedes the old one, and only the old ADR's `status` changes.
+- Never change the `status` of a document without the user's explicit approval of that specific change.
