@@ -3,6 +3,7 @@ status: approved
 date: 2026-12-07
 owner: Sviatoslav.A
 adrs: [ADR-0003, ADR-0005]
+tech-design: tech-design.md
 ---
 
 # Chat member context
