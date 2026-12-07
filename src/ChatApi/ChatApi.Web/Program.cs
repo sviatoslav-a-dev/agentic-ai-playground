@@ -33,14 +33,14 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
         ?? throw new InvalidOperationException("Connection string 'GymDb' is not configured.");
 
     // A relative SQLite file path is resolved against the content root, not the current directory.
-    services.AddDataAccess(connectionString, environment.ContentRootPath);
+    services.ConfigureDataAccess(connectionString, environment.ContentRootPath);
 
     // The chat model endpoint (ADR 0005). Missing or invalid settings stop the host at startup.
     services.AddOptions<ChatModelOptions>()
         .Bind(configuration.GetSection(ChatModelOptions.SectionName))
         .ValidateDataAnnotations()
         .ValidateOnStart();
-    services.AddBusinessLogic();
+    services.ConfigureBusinessLogic();
 
     // One Mapster config holds the IRegister rules of both layers.
     var config = new TypeAdapterConfig();

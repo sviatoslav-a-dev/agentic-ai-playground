@@ -1,3 +1,4 @@
+using ChatApi.DataAccess.Repositories;
 using ChatApi.DataAccess.Seeding;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -8,11 +9,12 @@ namespace ChatApi.DataAccess;
 public static class DataAccessServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers <see cref="GymDbContext"/> (scoped) on SQLite and the <see cref="GymDataSeeder"/>.
+    /// Configures the data-access layer: <see cref="GymDbContext"/> (scoped) on SQLite, the repositories (scoped, so
+    /// they share the request's context) and the <see cref="GymDataSeeder"/>.
     /// A relative SQLite file path in <paramref name="connectionString"/> is resolved against
     /// <paramref name="basePath"/> (the host's content root), not the current directory.
     /// </summary>
-    public static IServiceCollection AddDataAccess(this IServiceCollection services, string connectionString, string basePath)
+    public static IServiceCollection ConfigureDataAccess(this IServiceCollection services, string connectionString, string basePath)
     {
         var connection = new SqliteConnectionStringBuilder(connectionString);
         connection.DataSource = Path.GetFullPath(connection.DataSource, basePath);
@@ -20,6 +22,11 @@ public static class DataAccessServiceCollectionExtensions
 
         services.AddDbContext<GymDbContext>(options => options.UseSqlite(resolvedConnectionString));
         services.AddScoped<GymDataSeeder>();
+
+        services.AddScoped<IBookingRepository, BookingRepository>();
+        services.AddScoped<IClassSessionRepository, ClassSessionRepository>();
+        services.AddScoped<IMemberRepository, MemberRepository>();
+        services.AddScoped<IMembershipRepository, MembershipRepository>();
 
         return services;
     }

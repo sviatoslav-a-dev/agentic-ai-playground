@@ -31,7 +31,7 @@ public sealed class BusinessLogicMappingRegister : IRegister
             .Map(dest => dest.Room, src => src.ClassSession.Room)
             .Map(dest => dest.TrainerName, src => src.ClassSession.Trainer.FirstName + " " + src.ClassSession.Trainer.LastName);
 
-        // Bookings must hold only the live (non-cancelled) bookings; ClassSessionService loads them that way.
+        // Bookings must hold only the live (non-cancelled) bookings; IClassSessionRepository.SearchBookableAsync loads them that way.
         config.NewConfig<ClassSession, ClassSessionSummary>()
             .Map(dest => dest.ClassSessionId, src => src.Id)
             .Map(dest => dest.ClassName, src => src.GymClass.Name)

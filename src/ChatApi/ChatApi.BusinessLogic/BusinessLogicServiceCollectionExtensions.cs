@@ -15,10 +15,10 @@ namespace ChatApi.BusinessLogic;
 public static class BusinessLogicServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the business-logic services and the chat model client. The services are scoped so they can depend
-    /// on the scoped GymDbContext. The caller must bind and validate <see cref="ChatModelOptions"/>.
+    /// Configures the business-logic layer: its services and the chat model client. The services are scoped so they
+    /// can depend on the scoped DataAccess repositories. The caller must bind and validate <see cref="ChatModelOptions"/>.
     /// </summary>
-    public static IServiceCollection AddBusinessLogic(this IServiceCollection services)
+    public static IServiceCollection ConfigureBusinessLogic(this IServiceCollection services)
     {
         AddChatModel(services);
 

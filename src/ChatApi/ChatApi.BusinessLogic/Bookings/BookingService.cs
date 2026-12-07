@@ -1,67 +1,43 @@
-using ChatApi.DataAccess;
 using ChatApi.DataAccess.Entities;
+using ChatApi.DataAccess.Repositories;
+using ChatApi.DataAccess.Repositories.Models;
 using MapsterMapper;
-using Microsoft.EntityFrameworkCore;
 using EntityBookingStatus = ChatApi.DataAccess.Entities.BookingStatus;
 
 using ChatApi.BusinessLogic.Bookings.Models;
 
 namespace ChatApi.BusinessLogic.Bookings;
 
-public sealed class BookingService(GymDbContext dbContext, IMapper mapper) : IBookingService
+public sealed class BookingService(
+    IBookingRepository bookings,
+    IMemberRepository members,
+    IMembershipRepository memberships,
+    IClassSessionRepository classSessions,
+    IMapper mapper) : IBookingService
 {
     public async Task<MemberBookingsResult> GetMemberBookingsAsync(int memberId, MemberBookingsFilter filter, CancellationToken ct = default)
     {
-        if (!await dbContext.Members.AnyAsync(m => m.Id == memberId, ct))
+        if (!await members.ExistsAsync(memberId, ct))
         {
             return MemberBookingsResult.MemberNotFound(memberId);
         }
 
-        var query = dbContext.Bookings
-            .AsNoTracking()
-            .Include(b => b.ClassSession).ThenInclude(s => s.GymClass)
-            .Include(b => b.ClassSession).ThenInclude(s => s.Trainer)
-            .Where(b => b.MemberId == memberId);
+        var statuses = mapper.Map<List<EntityBookingStatus>>(filter.Statuses);
+        var memberBookings = await bookings.GetForMemberAsync(
+            memberId, statuses, filter.StartDate?.UtcDateTime, filter.EndDate?.UtcDateTime, ct);
 
-        if (filter.Statuses.Count > 0)
-        {
-            var statuses = mapper.Map<List<EntityBookingStatus>>(filter.Statuses);
-            query = query.Where(b => statuses.Contains(b.Status));
-        }
-
-        if (filter.StartDate is { } startDate)
-        {
-            var start = startDate.UtcDateTime;
-            query = query.Where(b => b.ClassSession.StartsAt >= start);
-        }
-
-        if (filter.EndDate is { } endDate)
-        {
-            var end = endDate.UtcDateTime;
-            query = query.Where(b => b.ClassSession.StartsAt < end);
-        }
-
-        var bookings = await query
-            .OrderBy(b => b.ClassSession.StartsAt)
-            .ThenBy(b => b.Id)
-            .ToListAsync(ct);
-
-        return MemberBookingsResult.Success(mapper.Map<List<MemberBooking>>(bookings));
+        return MemberBookingsResult.Success(mapper.Map<List<MemberBooking>>(memberBookings));
     }
 
     public async Task<BookClassResult> BookClassAsync(int memberId, int classSessionId, CancellationToken ct = default)
     {
         // The rules are checked in the order ADR 0003 lists them.
-        if (!await dbContext.Members.AnyAsync(m => m.Id == memberId, ct))
+        if (!await members.ExistsAsync(memberId, ct))
         {
             return BookClassResult.NotFound($"Member {memberId} was not found.");
         }
 
-        var session = await dbContext.ClassSessions
-            .Include(s => s.GymClass)
-            .Include(s => s.Trainer)
-            .FirstOrDefaultAsync(s => s.Id == classSessionId, ct);
-
+        var session = await classSessions.GetByIdWithDetailsAsync(classSessionId, ct);
         if (session is null)
         {
             return BookClassResult.NotFound($"Class session {classSessionId} was not found.");
@@ -80,28 +56,17 @@ public sealed class BookingService(GymDbContext dbContext, IMapper mapper) : IBo
 
         // The membership range is a DateOnly, compared with the session's UTC date (a known limitation in ADR 0003).
         var sessionDate = DateOnly.FromDateTime(session.StartsAt);
-        var hasActiveMembership = await dbContext.Memberships.AnyAsync(
-            m => m.MemberId == memberId
-                && m.Status == MembershipStatus.Active
-                && m.StartDate <= sessionDate
-                && m.EndDate >= sessionDate,
-            ct);
-
-        if (!hasActiveMembership)
+        if (!await memberships.HasActiveAsync(memberId, sessionDate, ct))
         {
             return BookClassResult.RuleViolation($"Member {memberId} has no active membership on {sessionDate:yyyy-MM-dd}.");
         }
 
-        if (await HasLiveBookingAsync(memberId, classSessionId, ct))
+        if (await bookings.HasLiveBookingAsync(memberId, classSessionId, ct))
         {
             return AlreadyBooked(memberId, classSessionId);
         }
 
-        var liveBookingCount = await dbContext.Bookings.CountAsync(
-            b => b.ClassSessionId == classSessionId && b.Status != EntityBookingStatus.Cancelled,
-            ct);
-
-        if (liveBookingCount >= session.Capacity)
+        if (await bookings.CountLiveAsync(classSessionId, ct) >= session.Capacity)
         {
             return BookClassResult.Conflict($"Class session {classSessionId} is full.");
         }
@@ -113,31 +78,15 @@ public sealed class BookingService(GymDbContext dbContext, IMapper mapper) : IBo
             BookedAt = now,
             Status = EntityBookingStatus.Booked,
         };
-        dbContext.Bookings.Add(booking);
 
-        try
+        var added = await bookings.TryAddAsync(booking, ct);
+        if (added.Outcome == AddBookingOutcome.DuplicateLiveBooking)
         {
-            await dbContext.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException)
-        {
-            // The filtered unique index on (MemberId, ClassSessionId) is the final guard against a concurrent double booking.
-            dbContext.ChangeTracker.Clear();
-            if (await HasLiveBookingAsync(memberId, classSessionId, ct))
-            {
-                return AlreadyBooked(memberId, classSessionId);
-            }
-
-            throw;
+            return AlreadyBooked(memberId, classSessionId);
         }
 
         return BookClassResult.Success(mapper.Map<MemberBooking>(booking));
     }
-
-    private Task<bool> HasLiveBookingAsync(int memberId, int classSessionId, CancellationToken ct) =>
-        dbContext.Bookings.AnyAsync(
-            b => b.MemberId == memberId && b.ClassSessionId == classSessionId && b.Status != EntityBookingStatus.Cancelled,
-            ct);
 
     private static BookClassResult AlreadyBooked(int memberId, int classSessionId) =>
         BookClassResult.Conflict($"Member {memberId} already has a booking for class session {classSessionId}.");
