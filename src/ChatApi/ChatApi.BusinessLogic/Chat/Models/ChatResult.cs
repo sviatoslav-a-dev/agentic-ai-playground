@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-namespace ChatApi.BusinessLogic.Chat;
+namespace ChatApi.BusinessLogic.Chat.Models;
 
 /// <summary>The result of a chat message: the model's reply on success, otherwise the outcome and a reason.</summary>
 public sealed record ChatResult(ChatOutcome Outcome, ChatReply? Reply, string? Reason)

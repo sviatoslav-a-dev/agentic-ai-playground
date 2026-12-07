@@ -1,4 +1,4 @@
-namespace ChatApi.BusinessLogic.Bookings;
+namespace ChatApi.BusinessLogic.Bookings.Models;
 
 /// <summary>A member's bookings, or <see cref="BookingOutcome.NotFound"/> with a reason when the member does not exist.</summary>
 public sealed record MemberBookingsResult(BookingOutcome Outcome, IReadOnlyList<MemberBooking> Bookings, string? Reason)

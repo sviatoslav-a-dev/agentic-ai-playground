@@ -1,4 +1,4 @@
-namespace ChatApi.BusinessLogic.ClassSessions;
+namespace ChatApi.BusinessLogic.ClassSessions.Models;
 
 /// <param name="From">Inclusive lower bound on the session start. Defaults to now.</param>
 /// <param name="To">Exclusive upper bound on the session start. No limit when null.</param>

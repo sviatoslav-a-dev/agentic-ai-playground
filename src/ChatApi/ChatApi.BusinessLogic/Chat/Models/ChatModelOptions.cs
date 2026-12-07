@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace ChatApi.BusinessLogic.Chat;
+namespace ChatApi.BusinessLogic.Chat.Models;
 
 /// <summary>
 /// The OpenAI-compatible endpoint the chat model is called through (ADR 0005): local Ollama by default,

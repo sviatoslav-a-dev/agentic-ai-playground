@@ -3,6 +3,8 @@ using ChatApi.DataAccess.Entities;
 using MapsterMapper;
 using Microsoft.EntityFrameworkCore;
 
+using ChatApi.BusinessLogic.ClassSessions.Models;
+
 namespace ChatApi.BusinessLogic.ClassSessions;
 
 public sealed class ClassSessionService(GymDbContext dbContext, IMapper mapper) : IClassSessionService

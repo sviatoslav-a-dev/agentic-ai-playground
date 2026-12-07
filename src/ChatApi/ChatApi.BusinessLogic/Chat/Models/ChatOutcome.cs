@@ -1,4 +1,4 @@
-namespace ChatApi.BusinessLogic.Chat;
+namespace ChatApi.BusinessLogic.Chat.Models;
 
 public enum ChatOutcome
 {

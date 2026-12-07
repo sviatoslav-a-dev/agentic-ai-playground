@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-namespace ChatApi.BusinessLogic.Bookings;
+namespace ChatApi.BusinessLogic.Bookings.Models;
 
 /// <summary>The result of a booking attempt: the new booking on success, otherwise the outcome and a reason.</summary>
 public sealed record BookClassResult(BookingOutcome Outcome, MemberBooking? Booking, string? Reason)

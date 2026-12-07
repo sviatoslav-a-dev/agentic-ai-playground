@@ -1,4 +1,5 @@
 using ChatApi.BusinessLogic.Bookings;
+using ChatApi.BusinessLogic.Bookings.Models;
 
 namespace ChatApi.Web.Models;
 

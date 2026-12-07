@@ -1,4 +1,4 @@
-namespace ChatApi.BusinessLogic.ClassSessions;
+namespace ChatApi.BusinessLogic.ClassSessions.Models;
 
 /// <summary>A bookable class session. Times are UTC.</summary>
 public sealed record ClassSessionSummary(

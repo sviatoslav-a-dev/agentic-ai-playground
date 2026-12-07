@@ -1,3 +1,5 @@
+using ChatApi.BusinessLogic.ClassSessions.Models;
+
 namespace ChatApi.BusinessLogic.ClassSessions;
 
 public interface IClassSessionService

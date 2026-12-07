@@ -1,4 +1,4 @@
-namespace ChatApi.BusinessLogic.Bookings;
+namespace ChatApi.BusinessLogic.Bookings.Models;
 
 /// <summary>Filters for a member's bookings. The date bounds apply to the session start.</summary>
 public sealed record MemberBookingsFilter

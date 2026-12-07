@@ -1,6 +1,9 @@
 using ChatApi.BusinessLogic.Bookings;
+using ChatApi.BusinessLogic.Bookings.Models;
 using ChatApi.BusinessLogic.Chat;
+using ChatApi.BusinessLogic.Chat.Models;
 using ChatApi.BusinessLogic.ClassSessions;
+using ChatApi.BusinessLogic.ClassSessions.Models;
 using ChatApi.Web.Models;
 using Mapster;
 

@@ -1,4 +1,4 @@
-namespace ChatApi.BusinessLogic.Bookings;
+namespace ChatApi.BusinessLogic.Bookings.Models;
 
 public enum BookingOutcome
 {

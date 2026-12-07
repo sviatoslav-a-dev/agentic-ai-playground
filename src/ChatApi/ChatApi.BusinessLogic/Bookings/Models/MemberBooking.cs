@@ -1,4 +1,4 @@
-namespace ChatApi.BusinessLogic.Bookings;
+namespace ChatApi.BusinessLogic.Bookings.Models;
 
 /// <summary>A member's booking with the details of its class session. Times are UTC.</summary>
 public sealed record MemberBooking(

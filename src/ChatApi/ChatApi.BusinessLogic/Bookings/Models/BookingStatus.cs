@@ -1,4 +1,4 @@
-namespace ChatApi.BusinessLogic.Bookings;
+namespace ChatApi.BusinessLogic.Bookings.Models;
 
 /// <summary>
 /// The BusinessLogic copy of the booking status, so callers never use the DataAccess enum (ADR 0002).

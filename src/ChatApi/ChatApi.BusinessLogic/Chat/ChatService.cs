@@ -1,6 +1,8 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 
+using ChatApi.BusinessLogic.Chat.Models;
+
 namespace ChatApi.BusinessLogic.Chat;
 
 /// <summary>

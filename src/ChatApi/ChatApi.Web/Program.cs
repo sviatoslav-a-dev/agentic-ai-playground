@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using ChatApi.BusinessLogic;
 using ChatApi.BusinessLogic.Chat;
+using ChatApi.BusinessLogic.Chat.Models;
 using ChatApi.DataAccess;
 using ChatApi.DataAccess.Seeding;
 using Mapster;

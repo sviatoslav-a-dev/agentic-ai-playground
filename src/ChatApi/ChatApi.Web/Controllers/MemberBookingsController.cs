@@ -1,4 +1,5 @@
 using ChatApi.BusinessLogic.Bookings;
+using ChatApi.BusinessLogic.Bookings.Models;
 using ChatApi.Web.Models;
 using MapsterMapper;
 using Microsoft.AspNetCore.Mvc;

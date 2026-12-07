@@ -1,7 +1,10 @@
 using System.ClientModel;
 using ChatApi.BusinessLogic.Bookings;
+using ChatApi.BusinessLogic.Bookings.Models;
 using ChatApi.BusinessLogic.Chat;
+using ChatApi.BusinessLogic.Chat.Models;
 using ChatApi.BusinessLogic.ClassSessions;
+using ChatApi.BusinessLogic.ClassSessions.Models;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;

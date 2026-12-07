@@ -4,6 +4,8 @@ using MapsterMapper;
 using Microsoft.EntityFrameworkCore;
 using EntityBookingStatus = ChatApi.DataAccess.Entities.BookingStatus;
 
+using ChatApi.BusinessLogic.Bookings.Models;
+
 namespace ChatApi.BusinessLogic.Bookings;
 
 public sealed class BookingService(GymDbContext dbContext, IMapper mapper) : IBookingService

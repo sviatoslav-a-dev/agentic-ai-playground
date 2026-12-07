@@ -1,3 +1,5 @@
+using ChatApi.BusinessLogic.Chat.Models;
+
 namespace ChatApi.BusinessLogic.Chat;
 
 public interface IChatService

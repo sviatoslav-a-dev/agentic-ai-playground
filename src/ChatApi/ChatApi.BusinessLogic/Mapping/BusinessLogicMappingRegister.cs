@@ -1,8 +1,10 @@
 using ChatApi.BusinessLogic.Bookings;
+using ChatApi.BusinessLogic.Bookings.Models;
 using ChatApi.BusinessLogic.ClassSessions;
+using ChatApi.BusinessLogic.ClassSessions.Models;
 using ChatApi.DataAccess.Entities;
 using Mapster;
-using BookingStatus = ChatApi.BusinessLogic.Bookings.BookingStatus;
+using BookingStatus = ChatApi.BusinessLogic.Bookings.Models.BookingStatus;
 using EntityBookingStatus = ChatApi.DataAccess.Entities.BookingStatus;
 
 namespace ChatApi.BusinessLogic.Mapping;

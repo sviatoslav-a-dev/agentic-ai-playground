@@ -1,4 +1,5 @@
 using ChatApi.BusinessLogic.ClassSessions;
+using ChatApi.BusinessLogic.ClassSessions.Models;
 using ChatApi.Web.Models;
 using MapsterMapper;
 using Microsoft.AspNetCore.Mvc;
