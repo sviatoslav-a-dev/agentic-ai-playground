@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using ChatApi.BusinessLogic;
+using ChatApi.BusinessLogic.Chat;
 using ChatApi.DataAccess;
 using ChatApi.DataAccess.Seeding;
 using Mapster;
@@ -32,6 +33,12 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
 
     // A relative SQLite file path is resolved against the content root, not the current directory.
     services.AddDataAccess(connectionString, environment.ContentRootPath);
+
+    // The chat model endpoint (ADR 0005). Missing or invalid settings stop the host at startup.
+    services.AddOptions<ChatModelOptions>()
+        .Bind(configuration.GetSection(ChatModelOptions.SectionName))
+        .ValidateDataAnnotations()
+        .ValidateOnStart();
     services.AddBusinessLogic();
 
     // One Mapster config holds the IRegister rules of both layers.

@@ -1,4 +1,5 @@
 using ChatApi.BusinessLogic.Bookings;
+using ChatApi.BusinessLogic.Chat;
 using ChatApi.BusinessLogic.ClassSessions;
 using ChatApi.Web.Models;
 using Mapster;
@@ -18,5 +19,11 @@ public sealed class WebMappingRegister : IRegister
 
         config.NewConfig<MemberBooking, MemberBookingResponse>();
         config.NewConfig<ClassSessionSummary, ClassSessionResponse>();
+
+        // Role is validated with [AllowedValues] before mapping, so the parse cannot fail on a valid request.
+        config.NewConfig<ChatHistoryItem, ChatTurn>()
+            .Map(dest => dest.Role, src => Enum.Parse<ChatTurnRole>(src.Role));
+        config.NewConfig<ChatReply, ChatMessageResponse>()
+            .Map(dest => dest.Response, src => src.Text);
     }
 }

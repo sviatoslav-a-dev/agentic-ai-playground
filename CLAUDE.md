@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-A playground for building a .NET Web API that connects to an AI chatbot and performs actions. It is at an early stage: the chat endpoint currently echoes input and does not call any LLM yet.
+A playground for building a .NET Web API that connects to an AI chatbot and performs actions. It is at an early stage: the chat endpoint sends the conversation to a chat model (local Ollama by default) and returns its reply, but the model cannot call tools or perform gym actions yet.
 
 ## Commands
 
@@ -19,8 +19,15 @@ dotnet ef migrations add <Name> --project src/ChatApi/ChatApi.DataAccess --start
 dotnet ef migrations has-pending-model-changes --project src/ChatApi/ChatApi.DataAccess --startup-project src/ChatApi/ChatApi.Web
 ```
 
+- Chat model (ADR 0005): install [Ollama](https://ollama.com) once per machine and run `ollama pull qwen3:8b` (about 5 GB). Ollama serves an OpenAI-compatible API at `http://localhost:11434/v1`, which `ChatModel` in `appsettings.json` points to. The first request after Ollama starts is slow while the model loads. If the host is not running, `POST /chat/message` returns 503 after the OpenAI client's retries (about 15 s).
+- To switch to another OpenAI-compatible host such as the Gemini API free tier, override the settings with user secrets (never put the key in `appsettings.json`):
+  ```bash
+  dotnet user-secrets set ChatModel:Endpoint https://generativelanguage.googleapis.com/v1beta/openai/ --project src/ChatApi/ChatApi.Web
+  dotnet user-secrets set ChatModel:Model <current free-tier model> --project src/ChatApi/ChatApi.Web
+  dotnet user-secrets set ChatModel:ApiKey <key> --project src/ChatApi/ChatApi.Web
+  ```
 - Gym database: SQLite file at `<repo root>/data/gym.db` (gitignored). In Development, startup applies migrations and seeds an empty database. To reset the sample data, stop the app, delete `data/gym.db*` and start it again.
-- Manual requests: [ChatApi_post_chat_message.http](src/ChatApi/ChatApi.Web/ChatApi_post_chat_message.http) (`POST /chat/message` with `{ "message": "..." }`) and [ChatApi_member_bookings.http](src/ChatApi/ChatApi.Web/ChatApi_member_bookings.http) (ADR 0003 bookings and session search, one request per booking rule; set the session id variables from a search first, since ids depend on the seeding day).
+- Manual requests: [ChatApi_post_chat_message.http](src/ChatApi/ChatApi.Web/ChatApi_post_chat_message.http) (`POST /chat/message` with `{ "message": "...", "history": [...] }`: a single message, several turns, and the 400 cases) and [ChatApi_member_bookings.http](src/ChatApi/ChatApi.Web/ChatApi_member_bookings.http) (ADR 0003 bookings and session search, one request per booking rule; set the session id variables from a search first, since ids depend on the seeding day).
 - OpenAPI document is served only in Development, at `/openapi/v1.json`.
 - There is no test project yet.
 
@@ -33,6 +40,7 @@ dotnet ef migrations has-pending-model-changes --project src/ChatApi/ChatApi.Dat
   - References: Web → BusinessLogic → DataAccess. Web references DataAccess only for composition in `Program.cs`. Controllers use BusinessLogic services, never `GymDbContext`; the compiler does not enforce this, so check it in review.
 - DI composition root: the local `ConfigureServices` function at the bottom of [Program.cs](src/ChatApi/ChatApi.Web/Program.cs) calls `AddDataAccess(connectionString, contentRootPath)` and `AddBusinessLogic()`. Register new library services inside those extensions (`DataAccessServiceCollectionExtensions`, `BusinessLogicServiceCollectionExtensions`); Web-only services go in `ConfigureServices`.
 - Gym endpoints per [ADR 0003](docs/adr/0003-expose-member-bookings-and-class-session-search-through-business-logic-services.md): `GET`/`POST /members/{memberId}/bookings` (`Bookings/IBookingService`) and `GET /class-sessions` (`ClassSessions/IClassSessionService`). Services take `memberId` as a parameter and return their own result records; a booking attempt returns a `BookingOutcome` that the controller maps to 404/409/422 `ProblemDetails`. BusinessLogic has its own `BookingStatus` enum so Web never uses the DataAccess one. Enums are serialized as strings (`JsonStringEnumConverter` in `Program.cs`). API times are UTC `DateTimeOffset`.
+- Chat per [ADR 0005](docs/adr/0005-call-a-local-ollama-model-through-microsoft-extensions-ai.md) uses Microsoft.Extensions.AI. `ChatModelOptions` (`Endpoint`, `Model`, `TimeoutSeconds`, `ApiKey`) is bound from the `ChatModel` section and validated in `ConfigureServices` with `ValidateOnStart`, so bad settings stop the host. `AddBusinessLogic` registers one singleton `IChatClient` (`AddChatClient` over an `OpenAIClient` for any OpenAI-compatible endpoint, then `UseLogging()`). That method is the only place for provider types and the place to add middleware such as `UseFunctionInvocation()`. `Chat/ChatService` depends only on `IChatClient`. It sends a fixed system prompt, the client's history and the new message, and returns a `ChatResult` whose `ModelUnavailable` outcome the controller maps to a 503 `ProblemDetails`. The server keeps no conversation state: the client sends `history` (`User`/`Assistant` turns as strings, at most 20) with every message.
 - Mapping per [ADR 0004](docs/adr/0004-use-mapster-for-object-mapping-between-layers.md) uses Mapster through an injected `IMapper` (`mapper.Map<T>(x)`); no static `Adapt` or `TypeAdapterConfig.GlobalSettings`. Each layer keeps its rules in one `IRegister` (`BusinessLogic/Mapping/BusinessLogicMappingRegister`, `Web/Mapping/WebMappingRegister`), scanned into one singleton `TypeAdapterConfig` in `ConfigureServices` (followed by `config.Compile()`, so a broken rule fails at startup), with `IMapper` registered as scoped `ServiceMapper` (Mapster.DependencyInjection). A new layer's register only needs its assembly added to that `Scan` call. Map materialized objects only: no Mapster in DataAccess or inside EF queries (no `ProjectToType`).
 - Request and response DTOs are `sealed record`s in `ChatApi.Web/Models/`. Validation is done with DataAnnotations on record parameters; `[ApiController]` returns a 400 `ValidationProblemDetails` automatically. Controllers map BusinessLogic results to these DTOs.
 - Persistence follows [ADR 0001](docs/adr/0001-use-sqlite-with-ef-core-for-gym-erp-sample-db.md): EF Core with SQLite, gym ERP domain (members, membership plans, memberships, trainers, class types, class sessions, bookings). Everything lives in `ChatApi.DataAccess`:
