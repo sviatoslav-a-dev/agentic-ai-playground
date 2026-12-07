@@ -11,7 +11,7 @@ This is the map of the project's documentation. Documents are Markdown files in 
 | What should this feature do? | Feature spec (`features/<feature>/spec.md`) | Living while the feature exists. |
 | How will we build this feature? | Technical design (`features/<feature>/tech-design.md`) | Point-in-time. Set to `implemented` when merged, then not maintained. |
 | How should Claude work in this repo? | [CLAUDE.md](../CLAUDE.md) and [.claude/skills/](../.claude/skills/) | Living. Kept short. |
-| What are the endpoints? | Generated OpenAPI document (`/openapi/v1.json`) and the `.http` files in `src/ChatApi/ChatApi.Web` | Generated or kept with the code. |
+| What are the endpoints? | Generated OpenAPI document (`/openapi/v1.json`) and the `.http` files in `src/ChatApi/ChatApi.Web/sample-requests` | Generated or kept with the code. |
 
 Every fact has one home. Link to it instead of copying it.
 

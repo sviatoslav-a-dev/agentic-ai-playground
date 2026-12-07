@@ -86,4 +86,4 @@ ChatApi is one ASP.NET Core process. It stores the gym data in a local SQLite fi
 * Feature specs and technical designs: `docs/features/<feature>/` (none written yet)
 * Domain terms: [glossary.md](glossary.md)
 * Commands, conventions and the rules Claude Code follows: [CLAUDE.md](../../CLAUDE.md)
-* Endpoints: `/openapi/v1.json` in Development, and the `.http` files in [src/ChatApi/ChatApi.Web](../../src/ChatApi/ChatApi.Web)
+* Endpoints: `/openapi/v1.json` in Development, and the `.http` files in [src/ChatApi/ChatApi.Web/sample-requests](../../src/ChatApi/ChatApi.Web/sample-requests)

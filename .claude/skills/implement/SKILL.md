@@ -67,7 +67,7 @@ Go through each document and decide whether it is still true. Propose concrete e
 - **`docs/architecture/`:** if the structure changed (a new project, container, external system, component, service or dependency), propose the edits to the overview and the C4 files. If the folder does not exist yet, mention that the change would belong there, and do not create it unless the user asks.
 - **`CLAUDE.md`:** propose an edit only if a command, convention or architecture rule changed.
 - **`docs/README.md`:** propose an edit only if the documentation structure changed.
-- **`.http` files** in `src/ChatApi/ChatApi.Web`: propose requests for new or changed endpoints if the technical design did not already cover them.
+- **`.http` files** in `src/ChatApi/ChatApi.Web/sample-requests`: propose requests for new or changed endpoints if the technical design did not already cover them.
 - **ADRs:** never edit them. If the implementation made or revealed a decision that needs one, recommend `/adr`.
 
 Show the list of proposed edits and ask which to apply. Apply only those the user approves.

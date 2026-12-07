@@ -27,7 +27,7 @@ dotnet ef migrations has-pending-model-changes --project src/ChatApi/ChatApi.Dat
   dotnet user-secrets set ChatModel:ApiKey <key> --project src/ChatApi/ChatApi.Web
   ```
 - Gym database: SQLite file at `<repo root>/data/gym.db` (gitignored). In Development, startup applies migrations and seeds an empty database. To reset the sample data, stop the app, delete `data/gym.db*` and start it again.
-- Manual requests: the `.http` files in [src/ChatApi/ChatApi.Web](src/ChatApi/ChatApi.Web). In the bookings file, set the session id variables from a search first, since ids depend on the seeding day.
+- Manual requests: the `.http` files in [src/ChatApi/ChatApi.Web/sample-requests](src/ChatApi/ChatApi.Web/sample-requests). In the bookings file, set the session id variables from a search first, since ids depend on the seeding day.
 
 ## Architecture
 

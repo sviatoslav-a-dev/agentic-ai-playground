@@ -37,7 +37,7 @@ flowchart TB
 
 | Element | Type | Responsibility | Code or doc |
 |---------|------|----------------|-------------|
-| Developer | person | Calls the API by hand to try the chat and the gym actions. There is no end-user interface yet. | [ChatApi_post_chat_message.http](../../src/ChatApi/ChatApi.Web/ChatApi_post_chat_message.http), [ChatApi_member_bookings.http](../../src/ChatApi/ChatApi.Web/ChatApi_member_bookings.http) |
+| Developer | person | Calls the API by hand to try the chat and the gym actions. There is no end-user interface yet. | [ChatApi_post_chat_message.http](../../src/ChatApi/ChatApi.Web/sample-requests/ChatApi_post_chat_message.http), [ChatApi_member_bookings.http](../../src/ChatApi/ChatApi.Web/sample-requests/ChatApi_member_bookings.http) |
 | ChatApi | system | Forwards chat conversations to a model; searches class sessions; lists and creates a member's bookings in the gym database. | [src/ChatApi](../../src/ChatApi) |
 | Ollama | external system | Serves the chat model locally at `http://localhost:11434/v1`. Default host. | [ADR-0005](../adr/0005-call-a-local-ollama-model-through-microsoft-extensions-ai.md) |
 | Gemini API | external system | Hosted alternative, reached through the same OpenAI-compatible client when `ChatModel:Endpoint`, `Model` and `ApiKey` point to it. | [ADR-0005](../adr/0005-call-a-local-ollama-model-through-microsoft-extensions-ai.md) |
