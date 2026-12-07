@@ -37,7 +37,7 @@ template/                         one template per document type
 .claude/skills/                   skills that create and maintain the documents
 ```
 
-Only `adr/` exists today. The other folders are created when their first document is written.
+`adr/` and `architecture/` exist today. `features/` is created when its first document is written.
 
 ## Templates and skills
 

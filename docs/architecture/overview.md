@@ -1,0 +1,89 @@
+---
+status: current
+date: 2026-12-07
+---
+
+# Architecture Overview
+
+## Purpose and Scope
+
+ChatApi is a learning playground: a .NET Web API that connects to an AI chat model which will later perform actions in a sample gym ERP domain (members, memberships, classes, bookings). Today it exposes a chat endpoint that forwards the conversation to a chat model and returns its reply, plus endpoints to search class sessions and to list and create a member's bookings. The model cannot call those endpoints or services yet. The API is used by a developer through HTTP requests (the `.http` files); there is no user interface, no authentication and no production deployment. It is not a product and holds only fictional data.
+
+## Constraints and Principles
+
+* Three projects in an N-tier layout: Web → BusinessLogic → DataAccess. Web references DataAccess only for composition in `Program.cs`. DataAccess references no other project and does not depend on ASP.NET Core. ([ADR-0002](../adr/0002-split-chatapi-into-web-business-logic-and-data-access-projects.md))
+* Controllers call BusinessLogic services, never `GymDbContext`. The compiler does not enforce this; code review does. ([ADR-0002](../adr/0002-split-chatapi-into-web-business-logic-and-data-access-projects.md))
+* Each layer has its own types. BusinessLogic returns its own result records and never uses Web DTOs; Web never uses DataAccess types. ([ADR-0002](../adr/0002-split-chatapi-into-web-business-logic-and-data-access-projects.md), [ADR-0003](../adr/0003-expose-member-bookings-and-class-session-search-through-business-logic-services.md))
+* `Program.cs` is the single composition root. Each library registers its services through one extension, `AddDataAccess` or `AddBusinessLogic`. ([ADR-0002](../adr/0002-split-chatapi-into-web-business-logic-and-data-access-projects.md))
+* Services take the member id as a parameter and know nothing about HTTP or tokens, so identity can move to an auth token without changing them. ([ADR-0003](../adr/0003-expose-member-bookings-and-class-session-search-through-business-logic-services.md))
+* Expected failures are results, not exceptions: services return an outcome that the controller maps to a status code and `ProblemDetails`. ([ADR-0003](../adr/0003-expose-member-bookings-and-class-session-search-through-business-logic-services.md), [ADR-0005](../adr/0005-call-a-local-ollama-model-through-microsoft-extensions-ai.md))
+* Objects are mapped between layers with Mapster through an injected `IMapper`, with one `IRegister` per layer. No static mapping, and no mapping inside EF queries. ([ADR-0004](../adr/0004-use-mapster-for-object-mapping-between-layers.md))
+* The schema lives in committed EF Core migrations. The database is never changed by hand. ([ADR-0001](../adr/0001-use-sqlite-with-ef-core-for-gym-erp-sample-db.md))
+* Migrating and seeding at startup happens only in Development. ([ADR-0001](../adr/0001-use-sqlite-with-ef-core-for-gym-erp-sample-db.md))
+* The chat model is reached only through `IChatClient`. Provider types appear only in its registration in `AddBusinessLogic`, and the host is chosen by configuration. ([ADR-0005](../adr/0005-call-a-local-ollama-model-through-microsoft-extensions-ai.md))
+* The server keeps no conversation state. The client sends the history with every message. ([ADR-0005](../adr/0005-call-a-local-ollama-model-through-microsoft-extensions-ai.md))
+* Everything must be free of charge and run from a fresh clone with a few commands. ([ADR-0001](../adr/0001-use-sqlite-with-ef-core-for-gym-erp-sample-db.md), [ADR-0005](../adr/0005-call-a-local-ollama-model-through-microsoft-extensions-ai.md))
+
+## System at a Glance
+
+ChatApi is one ASP.NET Core process. It stores the gym data in a local SQLite file and sends chat conversations to a chat model host over an OpenAI-compatible HTTP API: a local Ollama server by default, or a hosted service such as the Gemini API when configured. Inside the process, controllers in `ChatApi.Web` call services in `ChatApi.BusinessLogic`, which use `GymDbContext` in `ChatApi.DataAccess` or the chat client.
+
+* Context: [c4-context.md](c4-context.md)
+* Containers: [c4-containers.md](c4-containers.md)
+* Components: [c4-components.md](c4-components.md)
+
+## Technology Stack
+
+| Concern | Choice | Decided in |
+|---------|--------|------------|
+| Runtime | .NET 10 (`net10.0`), C# with nullable warnings as errors | n/a |
+| Web framework | ASP.NET Core MVC controllers (`AddControllers`), not minimal APIs | n/a |
+| API description | `Microsoft.AspNetCore.OpenApi`, served at `/openapi/v1.json` in Development only | n/a |
+| Project layout | Three projects, solution `src/ChatApi/ChatApi.slnx` | [ADR-0002](../adr/0002-split-chatapi-into-web-business-logic-and-data-access-projects.md) |
+| Storage | SQLite file `data/gym.db` | [ADR-0001](../adr/0001-use-sqlite-with-ef-core-for-gym-erp-sample-db.md) |
+| Data access | EF Core 10 with the SQLite provider; `dotnet-ef` as a local tool | [ADR-0001](../adr/0001-use-sqlite-with-ef-core-for-gym-erp-sample-db.md) |
+| Object mapping | Mapster with `Mapster.DependencyInjection` | [ADR-0004](../adr/0004-use-mapster-for-object-mapping-between-layers.md) |
+| Chat model library | Microsoft.Extensions.AI (`IChatClient`) with `Microsoft.Extensions.AI.OpenAI` | [ADR-0005](../adr/0005-call-a-local-ollama-model-through-microsoft-extensions-ai.md) |
+| Chat model host | Ollama with `qwen3:8b` by default; any OpenAI-compatible host (for example the Gemini API free tier) by configuration | [ADR-0005](../adr/0005-call-a-local-ollama-model-through-microsoft-extensions-ai.md) |
+| Tests | none yet | n/a |
+
+## Cross-Cutting Concerns
+
+* **Configuration and secrets:** settings live in `appsettings.json` (`ConnectionStrings:GymDb`, `ChatModel`). Secrets such as `ChatModel:ApiKey` go in `dotnet user-secrets`, never in a committed file. `ChatModelOptions` is validated with `ValidateOnStart`, so invalid chat settings stop the host. The relative SQLite path is resolved against the Web content root. ([ADR-0001](../adr/0001-use-sqlite-with-ef-core-for-gym-erp-sample-db.md), [ADR-0005](../adr/0005-call-a-local-ollama-model-through-microsoft-extensions-ai.md))
+* **Error handling:** request validation uses DataAnnotations on DTO records, and `[ApiController]` returns a 400 `ValidationProblemDetails`. Services return outcomes (`BookingOutcome`, `ChatOutcome`) that controllers map to 404, 409, 422 or 503 `ProblemDetails`. Every failure of the model call becomes 503. Unexpected exceptions have no handler of their own: there is no `UseExceptionHandler` or `AddProblemDetails`, so outside Development they produce an empty 500. Not decided yet.
+* **Logging and observability:** default ASP.NET Core console logging, with EF Core SQL command logging lowered to `Warning`. The chat client pipeline includes `UseLogging()`, and `ChatService` logs failed model calls as warnings. No tracing, metrics or health checks.
+* **Authentication and authorization:** none. Any caller can read and create bookings for any member id. `/me` routes with the member id from a token are planned in a later auth ADR. ([ADR-0003](../adr/0003-expose-member-bookings-and-class-session-search-through-business-logic-services.md))
+* **Time and time zones:** everything is UTC. Entities store UTC `DateTime` (`UtcDateTimeConverter`, because SQLite cannot compare `DateTimeOffset`), and the API takes and returns UTC `DateTimeOffset` in ISO 8601. There is no gym time zone yet, so turning "tomorrow at noon" into UTC is left to the client or the model. ([ADR-0001](../adr/0001-use-sqlite-with-ef-core-for-gym-erp-sample-db.md), [ADR-0003](../adr/0003-expose-member-bookings-and-class-session-search-through-business-logic-services.md))
+* **Data integrity:** all foreign keys use `DeleteBehavior.Restrict`, so deleting one row never removes related data. A filtered unique index on `Bookings(MemberId, ClassSessionId)` that ignores cancelled bookings is the final guard against double booking. Enums are stored as strings, and `decimal` as SQLite REAL so it can be sorted and compared in SQL. ([ADR-0001](../adr/0001-use-sqlite-with-ef-core-for-gym-erp-sample-db.md), [ADR-0003](../adr/0003-expose-member-bookings-and-class-session-search-through-business-logic-services.md))
+* **Serialization:** enums are serialized and bound as strings (`JsonStringEnumConverter`).
+
+## Quality Attributes
+
+* **Clone and run:** a fresh clone runs with `dotnet run --project src/ChatApi/ChatApi.Web` plus the one-time Ollama setup. The database is created and seeded on first start, and `git status` stays clean afterwards. Checked by hand (ADR-0001 Confirmation).
+* **Zero cost:** the default setup needs no account, no key and no paid service, and works offline. Checked in review: no paid dependency, no key in committed files.
+* **Easy reset:** deleting `data/gym.db*` and restarting restores the sample data. Checked by hand.
+* **Fail fast at startup:** missing or invalid `ChatModel` settings and broken Mapster rules stop the host instead of failing on the first request. Checked by starting the app.
+* **Swappable model host:** switching to another OpenAI-compatible host is a configuration change with no code change. Checked by hand against the Gemini settings (ADR-0005 Confirmation).
+* **Layer separation:** the reference rules under Constraints hold. Checked in code review until an architecture test exists.
+
+## Known Gaps
+
+* The chat model cannot call tools or perform gym actions; its system prompt says so. Tool calling over `IClassSessionService` and `IBookingService`, and whether to adopt Microsoft Agent Framework then, is the next ADR ([ADR-0005](../adr/0005-call-a-local-ollama-model-through-microsoft-extensions-ai.md) follow-ups).
+* No authentication. The member id comes from the route ([ADR-0003](../adr/0003-expose-member-bookings-and-class-session-search-through-business-logic-services.md) follow-ups).
+* The client controls the chat history and can invent assistant turns. Acceptable while the model cannot act; it must be revisited before tools act for a member ([ADR-0005](../adr/0005-call-a-local-ollama-model-through-microsoft-extensions-ai.md)).
+* No gym time-zone setting. The membership check compares the `DateOnly` membership range with the session's UTC date, which can be off by a day near local midnight ([ADR-0003](../adr/0003-expose-member-bookings-and-class-session-search-through-business-logic-services.md)).
+* The capacity check and the booking insert are not atomic, so two concurrent requests could both take the last place ([ADR-0003](../adr/0003-expose-member-bookings-and-class-session-search-through-business-logic-services.md)).
+* `MembershipPlan.MaxBookingsPerWeek` is stored and seeded but not enforced by the booking rules.
+* No endpoint returns a single booking, so `POST /members/{memberId}/bookings` returns 201 without a `Location` header.
+* No test project: no integration tests for the booking rules, no mapping tests and no architecture test for the reference rules.
+* No global exception handler (see Error handling).
+* No streaming of chat replies.
+* No setup outside Development: nothing creates or migrates the database in other environments.
+
+## Where to Find What
+
+* Decisions: [docs/adr/](../adr/)
+* Feature specs and technical designs: `docs/features/<feature>/` (none written yet)
+* Domain terms: [glossary.md](glossary.md)
+* Commands, conventions and the rules Claude Code follows: [CLAUDE.md](../../CLAUDE.md)
+* Endpoints: `/openapi/v1.json` in Development, and the `.http` files in [src/ChatApi/ChatApi.Web](../../src/ChatApi/ChatApi.Web)
