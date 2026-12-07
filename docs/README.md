@@ -11,6 +11,7 @@ This is the map of the project's documentation. Documents are Markdown files in 
 | What should this feature do? | Feature spec (`features/<feature>/spec.md`) | Living while the feature exists. |
 | How will we build this feature? | Technical design (`features/<feature>/tech-design.md`) | Point-in-time. Set to `implemented` when merged, then not maintained. |
 | How should Claude work in this repo? | [CLAUDE.md](../CLAUDE.md) and [.claude/skills/](../.claude/skills/) | Living. Kept short. |
+| How do I set up and run it locally? | [Setup](setup.md) | Living. |
 | What are the endpoints? | Generated OpenAPI document (`/openapi/v1.json`) and the `.http` files in `src/ChatApi/ChatApi.Web/sample-requests` | Generated or kept with the code. |
 
 Every fact has one home. Link to it instead of copying it.
@@ -28,6 +29,7 @@ docs/
     c4-containers.md              C4 level 2: processes and data stores
     c4-components.md              C4 level 3: layers and services inside the API
     glossary.md                   gym domain terms
+  setup.md                        one-time and optional local setup steps
   adr/                            one numbered, immutable decision per file
   features/
     <feature>/
@@ -56,7 +58,7 @@ template/                         one template per document type
 1. **`/spec <feature>`** writes `spec.md` as a `draft`. Review it. It has no open questions before its status becomes `approved`. Architectural questions it finds are noted for the next step.
 2. **`/tech-design <feature>`** writes `tech-design.md` as a `draft`. It checks the approach against the ADRs and the architecture overview. If a choice needs a new or superseding ADR, it stops and hands the decision to you.
 3. **`/adr`**, only when step 2 asks for it. Then run `/tech-design` again to continue.
-4. **`/implement <feature>`**, preferably in a fresh session (`/clear`). It works through the task list of an `approved` technical design, verifies the result against the spec, and proposes the documentation updates: spec, C4 files if the structure changed, CLAUDE.md if a convention changed.
+4. **`/implement <feature>`**, preferably in a fresh session (`/clear`). It works through the task list of an `approved` technical design, verifies the result against the spec, and proposes the documentation updates: spec, C4 files if the structure changed, CLAUDE.md only if the change passes its three-part test.
 5. Review the diff and commit it yourself.
 
 ## Rules
@@ -68,5 +70,5 @@ The rules for keeping documents true, changing a document's status and changing 
 * **Skills ask, never assume.** Anything a skill infers from the code is shown to you and confirmed before it goes into a document.
 * **Skills never commit.** They do not stage, commit, push or create branches. You do.
 * **Requirement IDs.** Spec requirements are numbered R1, R2… Technical designs, tests and code comments refer to them. IDs are never renumbered; a dropped requirement is marked as retired.
-* **Keep CLAUDE.md short.** It is loaded in every session. Put detail here in `docs/` and point to it.
+* **Keep CLAUDE.md short.** It is loaded in every session. Put detail in `docs/` and point to it. The test for adding a line is in the Documentation section of CLAUDE.md.
 * **Diagrams are text.** Use Mermaid in Markdown, so diffs are readable and Claude can edit them. Stop at C4 level 3.

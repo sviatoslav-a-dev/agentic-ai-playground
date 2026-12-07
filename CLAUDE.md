@@ -19,15 +19,7 @@ dotnet ef migrations add <Name> --project src/ChatApi/ChatApi.DataAccess --start
 dotnet ef migrations has-pending-model-changes --project src/ChatApi/ChatApi.DataAccess --startup-project src/ChatApi/ChatApi.Web
 ```
 
-- Chat model (ADR 0005): install [Ollama](https://ollama.com) once per machine and run `ollama pull qwen3:8b` (about 5 GB). Ollama serves an OpenAI-compatible API at `http://localhost:11434/v1`, which `ChatModel` in `appsettings.json` points to. The first request after Ollama starts is slow while the model loads. If the host is not running, `POST /chat/message` returns 503 after the OpenAI client's retries (about 15 s).
-- To switch to another OpenAI-compatible host such as the Gemini API free tier, override the settings with user secrets (never put the key in `appsettings.json`):
-  ```bash
-  dotnet user-secrets set ChatModel:Endpoint https://generativelanguage.googleapis.com/v1beta/openai/ --project src/ChatApi/ChatApi.Web
-  dotnet user-secrets set ChatModel:Model <current free-tier model> --project src/ChatApi/ChatApi.Web
-  dotnet user-secrets set ChatModel:ApiKey <key> --project src/ChatApi/ChatApi.Web
-  ```
-- Gym database: SQLite file at `<repo root>/data/gym.db` (gitignored). In Development, startup applies migrations and seeds an empty database. To reset the sample data, stop the app, delete `data/gym.db*` and start it again.
-- Manual requests: the `.http` files in [src/ChatApi/ChatApi.Web/sample-requests](src/ChatApi/ChatApi.Web/sample-requests). In the bookings file, set the session id variables from a search first, since ids depend on the seeding day.
+- Setup (Ollama chat model, switching to another host, resetting the gym database, manual requests): [docs/setup.md](docs/setup.md).
 
 ## Architecture
 
@@ -60,6 +52,6 @@ The [architecture overview](docs/architecture/overview.md) describes the system:
 - Keep the documents true in the same change as the code. Code review checks these rules:
   - A change to the project structure must update `docs/architecture/` (the [overview](docs/architecture/overview.md) and the affected C4 file). Structure means projects and project references, containers and data stores, external systems, and the services and components of a layer.
   - A change to a feature's behavior must update the feature's `spec.md`, or the change summary must say that the feature has no spec yet.
-  - A change to a command, a convention or an architecture rule must update this file.
   - ADRs are not edited. A changed decision gets a new ADR that supersedes the old one, and only the old ADR's `status` changes.
+- Keep this file small (target under 100 lines). It is loaded in every session. Before adding or changing a line here, all three must be true: (1) Claude can't learn it by reading the code, an ADR or `docs/`; (2) a wrong guess without it would cause a real mistake; (3) it applies to most sessions. Otherwise put it in `docs/` or leave it out, and link at most one line. Prefer editing or deleting a line over adding one. No rationale, history or examples. Show proposed CLAUDE.md edits with this check and apply them only after the user approves.
 - Never change the `status` of a document without the user's explicit approval of that specific change.

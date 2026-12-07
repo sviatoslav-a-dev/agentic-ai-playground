@@ -71,6 +71,8 @@ An ADR records *what* was decided and *why*: the problem, the forces, the option
 - **Confirmation** states *how* compliance is checked, at the decision level, e.g. "code review checks that only the business layer talks to the model host" or "an architecture test checks that the data layer has no ASP.NET Core dependency". Don't write test scripts, command lines or manual request steps there.
 - **Test:** for each sentence, ask "would this still be true and useful after a refactoring that keeps the decision?" If not, it belongs in the code, a spec, or your phase 7 report, not in the ADR.
 
+Do not propose CLAUDE.md edits in the ADR or in your report by default. Mention one only if it passes the three-part test in the Documentation section of `CLAUDE.md`, and then as a single line.
+
 The user may still want the implementation notes. Give them in chat in phase 7 instead of the document.
 
 ## 6. Update superseded ADRs

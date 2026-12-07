@@ -65,7 +65,7 @@ Go through each document and decide whether it is still true. Propose concrete e
 - **`tech-design.md`:** all tasks ticked, deviations recorded.
 - **`spec.md`:** the implemented behavior matches every requirement and acceptance criterion. If it does not, ask whether to change the code or the spec. Never quietly change the spec to fit the code.
 - **`docs/architecture/`:** if the structure changed (a new project, container, external system, component, service or dependency), propose the edits to the overview and the C4 files. If the folder does not exist yet, mention that the change would belong there, and do not create it unless the user asks.
-- **`CLAUDE.md`:** propose an edit only if a command, convention or architecture rule changed.
+- **`CLAUDE.md`:** the default is no edit. Propose one only if a command or rule that Claude cannot learn from the code, an ADR or `docs/` changed, and it passes the three-part test in the Documentation section of `CLAUDE.md`. For each proposed line, state the test result; prefer replacing or deleting a line over adding one; put detail in `docs/` instead.
 - **`docs/README.md`:** propose an edit only if the documentation structure changed.
 - **`.http` files** in `src/ChatApi/ChatApi.Web/sample-requests`: propose requests for new or changed endpoints if the technical design did not already cover them.
 - **ADRs:** never edit them. If the implementation made or revealed a decision that needs one, recommend `/adr`.

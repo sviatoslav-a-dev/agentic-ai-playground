@@ -71,7 +71,7 @@ Name the layers and the existing services or patterns it reuses.}
 - [ ] {task 1}
 - [ ] {task 2}
 - [ ] Build the solution (command in CLAUDE.md)
-- [ ] Update docs: spec, C4 files if the structure changed, CLAUDE.md if a convention changed
+- [ ] Update docs: spec, C4 files if the structure changed, CLAUDE.md only if it passes the three-part test in its Documentation section
 
 ## Risks and Alternatives
 
