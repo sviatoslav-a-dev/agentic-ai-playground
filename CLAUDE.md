@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-A playground for building a .NET Web API that connects to an AI chatbot and performs actions. It is at an early stage: the chat endpoint sends the conversation to a chat model (local Ollama by default) and returns its reply, but the model cannot call tools or perform gym actions yet.
+A playground for building a .NET Web API that connects to an AI chatbot and performs actions.
 
 ## Commands
 
@@ -27,9 +27,7 @@ dotnet ef migrations has-pending-model-changes --project src/ChatApi/ChatApi.Dat
   dotnet user-secrets set ChatModel:ApiKey <key> --project src/ChatApi/ChatApi.Web
   ```
 - Gym database: SQLite file at `<repo root>/data/gym.db` (gitignored). In Development, startup applies migrations and seeds an empty database. To reset the sample data, stop the app, delete `data/gym.db*` and start it again.
-- Manual requests: [ChatApi_post_chat_message.http](src/ChatApi/ChatApi.Web/ChatApi_post_chat_message.http) (`POST /chat/message` with `{ "message": "...", "history": [...] }`: a single message, several turns, and the 400 cases) and [ChatApi_member_bookings.http](src/ChatApi/ChatApi.Web/ChatApi_member_bookings.http) (ADR 0003 bookings and session search, one request per booking rule; set the session id variables from a search first, since ids depend on the seeding day).
-- OpenAPI document is served only in Development, at `/openapi/v1.json`.
-- There is no test project yet.
+- Manual requests: the `.http` files in [src/ChatApi/ChatApi.Web](src/ChatApi/ChatApi.Web). In the bookings file, set the session id variables from a search first, since ids depend on the seeding day.
 
 ## Architecture
 
@@ -37,7 +35,7 @@ The [architecture overview](docs/architecture/overview.md) describes the system:
 
 - Layers per [ADR 0002](docs/adr/0002-split-chatapi-into-web-business-logic-and-data-access-projects.md): Web → BusinessLogic → DataAccess, and namespaces follow project names. Web references DataAccess only for composition in `Program.cs`. DataAccess references no other project and does not depend on ASP.NET Core. Controllers use BusinessLogic services, never `GymDbContext`. The compiler does not enforce this, so check it in review.
 - Composition root: the `ConfigureServices` function at the bottom of [Program.cs](src/ChatApi/ChatApi.Web/Program.cs). Register library services inside `AddDataAccess` or `AddBusinessLogic`, and Web-only services in `ConfigureServices`.
-- Web: MVC controllers, not minimal APIs. Request and response DTOs are `sealed record`s in `ChatApi.Web/Models/`, validated with DataAnnotations on the record parameters (`[ApiController]` returns the 400). Controllers map BusinessLogic results to DTOs, and map failure outcomes to `ProblemDetails`.
+- Web: Request and response DTOs are `sealed record`s in `ChatApi.Web/Models/`, validated with DataAnnotations on the record parameters (`[ApiController]` returns the 400). Controllers map BusinessLogic results to DTOs, and map failure outcomes to `ProblemDetails`.
 - BusinessLogic ([ADR 0003](docs/adr/0003-expose-member-bookings-and-class-session-search-through-business-logic-services.md)): services take `memberId` as a parameter, never read it from HTTP, and return their own result records with an outcome instead of throwing for expected failures. They never use Web DTOs, and Web never uses DataAccess types (BusinessLogic has its own copies of enums such as `BookingStatus`). API times are UTC `DateTimeOffset`; enums are serialized as strings.
 - Chat ([ADR 0005](docs/adr/0005-call-a-local-ollama-model-through-microsoft-extensions-ai.md)): `ChatService` depends only on `IChatClient`. The `IChatClient` registration in `AddBusinessLogic` is the only place for provider types and the place to add middleware such as `UseFunctionInvocation()`. `ChatModelOptions` is validated on start. The server keeps no conversation state.
 - Mapping ([ADR 0004](docs/adr/0004-use-mapster-for-object-mapping-between-layers.md)): inject `IMapper` and call `mapper.Map<T>(x)`. No static `Adapt` or `TypeAdapterConfig.GlobalSettings`. Put rules in the layer's `IRegister` (`BusinessLogicMappingRegister`, `WebMappingRegister`); a new layer's register needs its assembly added to the `Scan` call in `ConfigureServices`. Map materialized objects only: no Mapster in DataAccess or inside EF queries (no `ProjectToType`).
@@ -45,12 +43,12 @@ The [architecture overview](docs/architecture/overview.md) describes the system:
   - `GymDbContext` is scoped; never inject it into singletons. One `IEntityTypeConfiguration` per entity in `Configurations/`.
   - Committed `Migrations/` are the source of truth for the schema. Change the model, then add a migration; never edit the database by hand.
   - Sample data is in `Seeding/GymSeedData.cs`, with dates relative to the seeding time. Migrating and seeding (`InitializeGymDatabaseAsync`) run only in Development; don't carry them into production setups.
-  - `DateTime` values are UTC (`UtcDateTimeConverter`) and have no `Utc` suffix in their names. `decimal` is stored as REAL and enums as strings (`GymDbContext.ConfigureConventions`). All foreign keys use `DeleteBehavior.Restrict`.
+  - `DateTime` values are UTC (`UtcDateTimeConverter`) and have no `Utc` suffix in their names.
 - Secrets such as API keys go in `dotnet user-secrets` (`UserSecretsId` is in `ChatApi.Web.csproj`), never in `appsettings.json`.
 
 ## Conventions
 
-- Every csproj sets `<Nullable>enable</Nullable>` with `<WarningsAsErrors>Nullable</WarningsAsErrors>` (nullable warnings fail the build) and `<ImplicitUsings>enable</ImplicitUsings>`. Class libraries need explicit `using Microsoft.Extensions.*` lines.
+- Nullable warnings fail the build (`<WarningsAsErrors>Nullable</WarningsAsErrors>` in every csproj). Class libraries need explicit `using Microsoft.Extensions.*` lines.
 - Use file-scoped namespaces and `sealed` classes and records, as the existing code does.
 
 ## Documentation
