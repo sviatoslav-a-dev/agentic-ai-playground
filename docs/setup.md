@@ -10,6 +10,16 @@ Chosen in [ADR 0005](adr/0005-call-a-local-ollama-model-through-microsoft-extens
 2. Ollama serves an OpenAI-compatible API at `http://localhost:11434/v1`, which `ChatModel` in `appsettings.json` points to.
 3. The first request after Ollama starts is slow while the model loads. If the host is not running, `POST /chat/message` returns 503 after the OpenAI client's retries (about 15 s).
 
+## Try it in GitHub Codespaces
+
+The [.devcontainer](../.devcontainer) folder gives anyone a ready environment without installing anything: .NET 10, Ollama and a small model.
+
+1. On the repository page choose Code > Codespaces > Create codespace on main. Pick a 4-core machine. Setup installs Ollama and pulls `qwen3:4b` (a few minutes).
+2. In the terminal run `dotnet run --project src/ChatApi/ChatApi.Web`.
+3. Open a file in [sample-requests](../src/ChatApi/ChatApi.Web/sample-requests) and click "Send Request" above a request (REST Client extension). The API is also on the forwarded port 5080.
+
+The container overrides the model with the environment variables `ChatModel__Model` and `OLLAMA_MODEL` (`qwen3:4b`), because the default `qwen3:8b` needs a GPU. Ollama runs on CPU there, so chat replies take tens of seconds and the first one is slower. The gym endpoints do not call the model and answer at once. The seeded database is created inside the Codespace on first start.
+
 ## Another OpenAI-compatible host (for example the Gemini API free tier)
 
 Override the settings with user secrets. Never put the key in `appsettings.json`.
