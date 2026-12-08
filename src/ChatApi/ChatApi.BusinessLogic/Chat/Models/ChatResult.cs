@@ -11,4 +11,6 @@ public sealed record ChatResult(ChatOutcome Outcome, ChatReply? Reply, string? R
     public static ChatResult Success(ChatReply reply) => new(ChatOutcome.Success, reply, null);
 
     public static ChatResult ModelUnavailable(string reason) => new(ChatOutcome.ModelUnavailable, null, reason);
+
+    public static ChatResult ToolFailed(string reason) => new(ChatOutcome.ToolFailed, null, reason);
 }

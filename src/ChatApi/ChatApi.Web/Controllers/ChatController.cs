@@ -13,6 +13,8 @@ namespace ChatApi.Web.Controllers;
 public sealed class ChatController(IChatService chatService, IMapper mapper) : ControllerBase
 {
     // The caller comes only from the authenticated user, never from the raw header (ADR 0007).
+    // Every failure outcome is a 503 with the result's reason: the model is unavailable (R8), or a chat tool failed or
+    // was unknown (R9). Neither reason contains an id or exception text.
     [HttpPost("message")]
     [Authorize(AuthenticationSchemes = MemberIdAuthenticationDefaults.Scheme)]
     [ProducesResponseType<ChatMessageResponse>(StatusCodes.Status200OK)]

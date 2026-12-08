@@ -25,6 +25,8 @@ Terms used in the specs, the API and the code. Where the code uses a different n
 | Booking status | `Booked`, `Cancelled`, `Attended` or `NoShow`. | `BookingStatus` (one enum in BusinessLogic, one in DataAccess) |
 | Live booking | A booking whose status is not `Cancelled`. Live bookings count against capacity, and a member can hold only one per session. | |
 | Free places | Capacity minus the number of live bookings of a session. | `ClassSessionSummary.FreePlaces` |
+| Full | A session with no free places left. | `ClassSessionsItem.IsFull` |
+| Booked by me | The calling member holds a live booking for the session. | `MemberClassSession.BookedByMe`, `ClassSessionsItem.BookedByMe` |
 | Double booking | A second live booking by the same member for the same session. Forbidden. | |
 | Booking rules | The checks made before a booking is created, in order: member and session exist; session not cancelled and not started; active membership on the session date; no live booking already; free places left. | `BookingService.BookClassAsync`, [ADR-0003](../adr/0003-expose-member-bookings-and-class-session-search-through-business-logic-services.md) |
 | Sample data | The fictional members, plans, trainers, classes, sessions and bookings inserted into an empty database in Development. Dates are relative to the seeding time: sessions run from one week before to two weeks after. | `GymSeedData` |
@@ -38,4 +40,4 @@ Terms used in the specs, the API and the code. Where the code uses a different n
 | System prompt | The fixed instructions that start every conversation sent to the model. Clients cannot change it. | `ChatService.SystemPrompt` |
 | Turn | One message in a conversation, from the user or from the assistant. | `ChatTurn`, `ChatTurnRole` |
 | History | The earlier turns of a conversation, oldest first, which the client sends with every new message. At most 20. | `ChatMessageRequest.History` |
-| Tool | A service the model is allowed to call to read or change gym data. Planned, not built. | |
+| Tool | A function the model can ask the server to run for the calling member, such as `list_my_bookings`. Its results go to the client as a block and a sentence, never back to the model. | `IChatTool`, `ChatToolSet`, [ADR-0009](../adr/0009-run-chat-tools-through-function-invocation-middleware-that-stops-after-one-batch.md) |

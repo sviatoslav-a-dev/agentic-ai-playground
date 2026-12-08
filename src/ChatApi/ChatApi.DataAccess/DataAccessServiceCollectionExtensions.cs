@@ -25,6 +25,7 @@ public static class DataAccessServiceCollectionExtensions
 
         services.AddScoped<IBookingRepository, BookingRepository>();
         services.AddScoped<IClassSessionRepository, ClassSessionRepository>();
+        services.AddScoped<IGymClassRepository, GymClassRepository>();
         services.AddScoped<IMemberRepository, MemberRepository>();
         services.AddScoped<IMembershipRepository, MembershipRepository>();
 
