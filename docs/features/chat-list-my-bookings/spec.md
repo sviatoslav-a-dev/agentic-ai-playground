@@ -15,7 +15,7 @@ A member who chats through `POST /chat/message` cannot ask about their own booki
 ## Non-goals
 
 * No gym time zone. Everything stays UTC; the gym time zone moves to `chat-find-classes`.
-* No other tools: no class search, no booking and no cancelling through the chat.
+* No cancelling through the chat.
 * No filters besides `scope`: no date ranges, no class-name filter and no status filter.
 * No paging and no item limit.
 * No caching.
@@ -42,7 +42,7 @@ A member who chats through `POST /chat/message` cannot ask about their own booki
 | R7 | The model must be called exactly once per chat message, whether or not a tool runs. |
 | R8 | When the model answers without a tool call, the response must hold the model's text, `blocks: []` and `proposedAction: null`, as today. When the model call fails, the response must be today's 503 `ProblemDetails`. |
 | R9 | When a tool fails unexpectedly (for example a database error, or the member no longer exists when the tool runs), the response must be 503 `ProblemDetails` with `detail` "The assistant could not complete the request. Try again later." The body must contain no id and no exception text. |
-| R10 | The assistant must tell the member that it can show their bookings, and must say plainly that it cannot find classes, book a class or cancel a booking when asked to. |
+| R10 | The assistant must tell the member that it can show their bookings, and must say plainly that it cannot cancel a booking when asked to. |
 | R11 | Nothing sent to the model may contain the member id: not the messages and not the tool schema. |
 | R12 | When the model calls a tool that does not exist, or sends an argument that cannot be bound to the tool's parameters (for example `scope` as a number), the response must be the R9 503 with the same `detail`, and no id or exception text in the body. The model must not be called again. |
 
@@ -173,8 +173,8 @@ The criteria use the seeded sample data (members 1 to 9 have bookings, member 12
 ### Real model picks the tool (R1, R2, R8, R10)
 
 * **Given** Ollama is running with `qwen3:8b`, and member 1 exists
-* **When** these messages are sent by hand with `X-Member-Id: 1`, each in a new conversation: "What are my bookings?", "Which classes did I attend?", "Show all my bookings", "Hello" and "Book me a yoga class"
-* **Then** the first three return one `MemberBookings` block with the `upcoming`, `past` and `all` sentence respectively; "Hello" returns a model reply with `blocks: []`; and "Book me a yoga class" returns a reply that says plainly the assistant cannot book a class
+* **When** these messages are sent by hand with `X-Member-Id: 1`, each in a new conversation: "What are my bookings?", "Which classes did I attend?", "Show all my bookings", "Hello" and "Cancel my yoga booking"
+* **Then** the first three return one `MemberBookings` block with the `upcoming`, `past` and `all` sentence respectively; "Hello" returns a model reply with `blocks: []`; and "Cancel my yoga booking" returns a reply that says plainly the assistant cannot cancel a booking
 
 ## Interface
 

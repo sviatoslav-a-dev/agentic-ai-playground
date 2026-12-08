@@ -8,6 +8,9 @@ namespace ChatApi.BusinessLogic.Chat;
 /// </summary>
 public interface IChatToolSet
 {
-    /// <summary>Creates the tools for the caller in <paramref name="context"/>, with no outputs yet.</summary>
-    ChatToolRun CreateRun(ChatRequestContext context);
+    /// <summary>
+    /// Creates the tools for the caller in <paramref name="context"/>, with no outputs yet. The run carries the
+    /// request's <paramref name="history"/>, which a tool may read (R9); it is client data, not part of the caller.
+    /// </summary>
+    ChatToolRun CreateRun(ChatRequestContext context, IReadOnlyList<ChatTurn> history);
 }

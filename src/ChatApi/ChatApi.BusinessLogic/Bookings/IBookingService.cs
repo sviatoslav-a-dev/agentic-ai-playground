@@ -13,4 +13,10 @@ public interface IBookingService
 
     /// <summary>Books the member onto the class session if every booking rule allows it.</summary>
     Task<BookClassResult> BookClassAsync(int memberId, int classSessionId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Checks every rule of <see cref="BookClassAsync"/>, in the same order, without booking, and returns the first
+    /// that fails (R6).
+    /// </summary>
+    Task<BookingCheckResult> CheckBookingAsync(int memberId, int classSessionId, CancellationToken ct = default);
 }

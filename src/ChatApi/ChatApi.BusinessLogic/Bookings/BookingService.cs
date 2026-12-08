@@ -29,46 +29,19 @@ public sealed class BookingService(
         return MemberBookingsResult.Success(mapper.Map<List<MemberBooking>>(memberBookings));
     }
 
+    public async Task<BookingCheckResult> CheckBookingAsync(int memberId, int classSessionId, CancellationToken ct = default)
+    {
+        var (check, _) = await CheckRulesAsync(memberId, classSessionId, DateTime.UtcNow, ct);
+        return check;
+    }
+
     public async Task<BookClassResult> BookClassAsync(int memberId, int classSessionId, CancellationToken ct = default)
     {
-        // The rules are checked in the order ADR 0003 lists them.
-        if (!await members.ExistsAsync(memberId, ct))
-        {
-            return BookClassResult.NotFound($"Member {memberId} was not found.");
-        }
-
-        var session = await classSessions.GetByIdWithDetailsAsync(classSessionId, ct);
-        if (session is null)
-        {
-            return BookClassResult.NotFound($"Class session {classSessionId} was not found.");
-        }
-
         var now = DateTime.UtcNow;
-        if (session.IsCancelled)
+        var (check, session) = await CheckRulesAsync(memberId, classSessionId, now, ct);
+        if (!check.Passed || session is null)
         {
-            return BookClassResult.RuleViolation($"Class session {classSessionId} is cancelled.");
-        }
-
-        if (session.StartsAt <= now)
-        {
-            return BookClassResult.RuleViolation($"Class session {classSessionId} has already started.");
-        }
-
-        // The membership range is a DateOnly, compared with the session's UTC date (a known limitation in ADR 0003).
-        var sessionDate = DateOnly.FromDateTime(session.StartsAt);
-        if (!await memberships.HasActiveAsync(memberId, sessionDate, ct))
-        {
-            return BookClassResult.RuleViolation($"Member {memberId} has no active membership on {sessionDate:yyyy-MM-dd}.");
-        }
-
-        if (await bookings.HasLiveBookingAsync(memberId, classSessionId, ct))
-        {
-            return AlreadyBooked(memberId, classSessionId);
-        }
-
-        if (await bookings.CountLiveAsync(classSessionId, ct) >= session.Capacity)
-        {
-            return BookClassResult.Conflict($"Class session {classSessionId} is full.");
+            return ToBookClassResult(check);
         }
 
         var booking = new Booking
@@ -82,12 +55,77 @@ public sealed class BookingService(
         var added = await bookings.TryAddAsync(booking, ct);
         if (added.Outcome == AddBookingOutcome.DuplicateLiveBooking)
         {
-            return AlreadyBooked(memberId, classSessionId);
+            return ToBookClassResult(AlreadyBooked(memberId, classSessionId));
         }
 
         return BookClassResult.Success(mapper.Map<MemberBooking>(booking));
     }
 
-    private static BookClassResult AlreadyBooked(int memberId, int classSessionId) =>
-        BookClassResult.Conflict($"Member {memberId} already has a booking for class session {classSessionId}.");
+    /// <summary>
+    /// Checks the booking rules in the order ADR 0003 lists them, and returns the first that fails, or a pass with the
+    /// loaded session (with its details), which <see cref="BookClassAsync"/> books. Both public methods use it, so the
+    /// rules live in one place.
+    /// </summary>
+    private async Task<(BookingCheckResult Check, ClassSession? Session)> CheckRulesAsync(int memberId, int classSessionId,
+        DateTime now, CancellationToken ct)
+    {
+        if (!await members.ExistsAsync(memberId, ct))
+        {
+            return (BookingCheckResult.Fail(BookingOutcome.NotFound, BookingFailure.MemberNotFound,
+                $"Member {memberId} was not found."), null);
+        }
+
+        var session = await classSessions.GetByIdWithDetailsAsync(classSessionId, ct);
+        if (session is null)
+        {
+            return (BookingCheckResult.Fail(BookingOutcome.NotFound, BookingFailure.SessionNotFound,
+                $"Class session {classSessionId} was not found."), null);
+        }
+
+        if (session.IsCancelled)
+        {
+            return (BookingCheckResult.Fail(BookingOutcome.RuleViolation, BookingFailure.SessionCancelled,
+                $"Class session {classSessionId} is cancelled."), null);
+        }
+
+        if (session.StartsAt <= now)
+        {
+            return (BookingCheckResult.Fail(BookingOutcome.RuleViolation, BookingFailure.SessionStarted,
+                $"Class session {classSessionId} has already started."), null);
+        }
+
+        // The membership range is a DateOnly, compared with the session's UTC date (a known limitation in ADR 0003).
+        var sessionDate = DateOnly.FromDateTime(session.StartsAt);
+        if (!await memberships.HasActiveAsync(memberId, sessionDate, ct))
+        {
+            return (BookingCheckResult.Fail(BookingOutcome.RuleViolation, BookingFailure.NoActiveMembership,
+                $"Member {memberId} has no active membership on {sessionDate:yyyy-MM-dd}."), null);
+        }
+
+        if (await bookings.HasLiveBookingAsync(memberId, classSessionId, ct))
+        {
+            return (AlreadyBooked(memberId, classSessionId), null);
+        }
+
+        if (await bookings.CountLiveAsync(classSessionId, ct) >= session.Capacity)
+        {
+            return (BookingCheckResult.Fail(BookingOutcome.Conflict, BookingFailure.SessionFull,
+                $"Class session {classSessionId} is full."), null);
+        }
+
+        return (BookingCheckResult.Pass(), session);
+    }
+
+    private static BookingCheckResult AlreadyBooked(int memberId, int classSessionId) =>
+        BookingCheckResult.Fail(BookingOutcome.Conflict, BookingFailure.AlreadyBooked,
+            $"Member {memberId} already has a booking for class session {classSessionId}.");
+
+    // The outcome and failure pairs are fixed (NotFound, RuleViolation, Conflict), so the REST statuses stay unchanged.
+    private static BookClassResult ToBookClassResult(BookingCheckResult check) => check.Outcome switch
+    {
+        BookingOutcome.NotFound => BookClassResult.NotFound(check.Failure!.Value, check.Reason!),
+        BookingOutcome.Conflict => BookClassResult.Conflict(check.Failure!.Value, check.Reason!),
+        BookingOutcome.RuleViolation => BookClassResult.RuleViolation(check.Failure!.Value, check.Reason!),
+        _ => throw new ArgumentOutOfRangeException(nameof(check), check.Outcome, "A failed check has no failure outcome."),
+    };
 }

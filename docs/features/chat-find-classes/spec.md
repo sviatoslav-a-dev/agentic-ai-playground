@@ -17,7 +17,7 @@ A member who chats through `POST /chat/message` can list their own bookings, but
 * No gym time zone. Days are UTC days and all times are UTC; the gym time zone moves to `chat-book-class`.
 * No calendar dates or weekday names as tool arguments: the model is not told today's date, so ranges are day offsets from today. "Thursday" is not resolved to a date.
 * No filters besides the class name and the day range: no trainer, room or time-of-day filter.
-* No booking and no cancelling through the chat.
+* No cancelling through the chat.
 * No paging and no item limit.
 * No decision cache (mapping a message to a tool call without a model pass).
 * No change to the REST endpoints (`/members/{memberId}/bookings`, `/class-sessions`).
@@ -44,7 +44,7 @@ A member who chats through `POST /chat/message` can list their own bookings, but
 | R8 | After a booking is created, the next run of `find_classes` must reflect it for every member: the session's `freePlaces` and `isFull` for everyone, and `bookedByMe` for the member who booked. |
 | R9 | When one model response holds several tool calls, of `find_classes`, `list_my_bookings` or both, every call must run, in call order. Each call must add its own block, `response` must hold the calls' sentences in call order, one per line, and any text the model wrote beside the tool calls must be dropped. The model must be called exactly once per chat message. |
 | R10 | When `find_classes` fails unexpectedly, when the model calls a tool that does not exist, or when it sends an argument that cannot be bound to the tool's parameters (for example `class_name` as an object), the response must be 503 `ProblemDetails` with `detail` "The assistant could not complete the request. Try again later.", with no id and no exception text in the body, and the model must not be called again. |
-| R11 | The assistant must tell the member that it can show their bookings and the classes on offer. It must leave out `from_day` and `to_day` unless the member names a relative period such as tomorrow or next week, and use the default range when the member names a weekday. It must say plainly that it cannot book a class or cancel a booking when asked to. |
+| R11 | The assistant must tell the member that it can show their bookings and the classes on offer. It must leave out `from_day` and `to_day` unless the member names a relative period such as tomorrow or next week, and use the default range when the member names a weekday. It must say plainly that it cannot cancel a booking when asked to. |
 | R12 | Nothing sent to the model may contain the member id: not the messages and not the tool schemas. |
 
 ## Acceptance Criteria
@@ -216,8 +216,8 @@ The criteria use the seeded sample data: classes Spin, Yoga, HIIT, Pilates, Boxi
 ### Real model picks the tool (R1, R2, R11)
 
 * **Given** Ollama is running with `qwen3:8b`, and member 1 exists
-* **When** these messages are sent by hand with `X-Member-Id: 1`, each in a new conversation: "What classes are on this week?", "Any yoga classes?", "What's on tomorrow?", "What's on next week?", "Is there yoga on Thursday?", "Show my bookings and this week's classes" and "Book me a yoga class"
-* **Then** the first five return one `ClassSessions` block: the default range, Yoga in the default range, tomorrow only, today + 7 to today + 13, and Yoga in the default range; the sixth returns a `MemberBookings` and a `ClassSessions` block; and "Book me a yoga class" returns a reply that says plainly the assistant cannot book a class
+* **When** these messages are sent by hand with `X-Member-Id: 1`, each in a new conversation: "What classes are on this week?", "Any yoga classes?", "What's on tomorrow?", "What's on next week?", "Is there yoga on Thursday?", "Show my bookings and this week's classes" and "Cancel my yoga booking"
+* **Then** the first five return one `ClassSessions` block: the default range, Yoga in the default range, tomorrow only, today + 7 to today + 13, and Yoga in the default range; the sixth returns a `MemberBookings` and a `ClassSessions` block; and "Cancel my yoga booking" returns a reply that says plainly the assistant cannot cancel a booking
 * **Known limitation:** in two runs, `qwen3:8b` answered "Is there yoga on Thursday?" with `find_classes(from_day: 3, to_day: 7)` and no `class_name`, instead of Yoga in the default range. This is accepted as a limitation of the model; R11 and the prompt are unchanged.
 
 ## Interface

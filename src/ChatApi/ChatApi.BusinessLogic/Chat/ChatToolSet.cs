@@ -10,9 +10,9 @@ namespace ChatApi.BusinessLogic.Chat;
 /// </summary>
 public sealed class ChatToolSet(IEnumerable<IChatTool> tools) : IChatToolSet
 {
-    public ChatToolRun CreateRun(ChatRequestContext context)
+    public ChatToolRun CreateRun(ChatRequestContext context, IReadOnlyList<ChatTurn> history)
     {
-        var run = new ChatToolRun();
+        var run = new ChatToolRun(history);
         foreach (var tool in tools)
         {
             run.AddTool(tool.CreateFunction(context, run));

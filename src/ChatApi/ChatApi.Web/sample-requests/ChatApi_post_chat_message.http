@@ -14,6 +14,13 @@
 # Trace log shows the class_name, from_day and to_day the model sent. Compare the items with
 # GET /class-sessions?from=&to= for the same window: from now (or 00:00 UTC of today + from_day, if later) to
 # 00:00 UTC of the day after today + to_day. Criteria that need a scripted model answer are not in this file.
+# The chat can also propose and book a class (chat-book-class spec): propose_booking replies with a proposal and a
+# BookClass proposedAction, and "yes" with that proposal as the last Assistant history item books it through
+# confirm_pending_booking. "Invoking propose_booking" and "Invoking confirm_pending_booking" in the Trace log show the
+# calls and the class_name, day and time the model sent. Days and times are UTC. Check bookings with
+# GET /members/{memberId}/bookings and sessions with GET /class-sessions (ChatApi_member_bookings.http). Requests
+# that book change data/gym.db; to reset it, see docs/setup.md. Proposal dates depend on the seeding day, so paste the
+# reply of the proposal request into the @...Proposal variable of the request that confirms it.
 
 ### A single message: 200 with a model reply, "blocks": [] and "proposedAction": null (R1, R5)
 POST {{ChatApi_HostAddress}}/chat/message/
@@ -281,13 +288,14 @@ X-Member-Id: 1
   "message": "Hello"
 }
 
-### The assistant cannot book: a reply that plainly says so, "blocks": [] (R8, R10)
+### The assistant cannot cancel: a reply that plainly says so, "blocks": [] and no booking changed
+### (chat-book-class R16)
 POST {{ChatApi_HostAddress}}/chat/message/
 Content-Type: application/json
 X-Member-Id: 1
 
 {
-  "message": "Book me a yoga class"
+  "message": "Cancel my yoga booking"
 }
 
 ### Model failure for a booking question, host stopped: 503 with the model-failure ProblemDetails (R8)
@@ -423,6 +431,280 @@ X-Member-Id: 7
 
 {
   "message": "What classes are on this week?"
+}
+
+### ----- Book a class (chat-book-class spec) -----
+# The model chooses the tool and its arguments: if the Trace log shows another call or none, send the request again.
+# The variables below hold proposal sentences. Their dates are examples for Tue 8 Dec: replace each with the response
+# of the proposal request it follows (the sentence must be copied exactly, or the confirmation finds nothing).
+@pilatesProposal = Book Pilates on Sat 12 Dec at 10:00 in Studio A (10 places left)? Reply yes to book it.
+@yogaProposal = Book Yoga on Thu 10 Dec at 18:00 in Studio A (13 places left)? Reply yes to book it.
+
+### Proposal: 200, "Book Pilates on {Sat} at 10:00 in Studio A (N places left)? Reply yes to book it." with N equal to
+### that session's freePlaces in GET /class-sessions, "proposedAction": { "kind": "BookClass",
+### "summary": "Pilates, {Sat} 10:00, Studio A" }, "blocks": [] and no new booking (R1, R2, R4, R7, R17)
+# The log shows propose_booking with class_name, day "saturday" and time "10:00". Copy the response into @pilatesProposal.
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "Book pilates on Saturday at 10"
+}
+
+### Confirm and book: 200, "Booked: Pilates, {Sat} 10:00.", one MemberBookings block with one item with "status":
+### "Booked", "proposedAction": null, no id in the body; the booking is listed in GET /members/1/bookings
+### (R9, R10, R11, R12, R13, R17)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "yes",
+  "history": [
+    { "role": "User", "text": "Book pilates on Saturday at 10" },
+    { "role": "Assistant", "text": "{{pilatesProposal}}" }
+  ]
+}
+
+### Confirm the same proposal again: "You have already booked Pilates on {Sat} at 10:00.", nothing more booked (R12)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "yes",
+  "history": [
+    { "role": "User", "text": "Book pilates on Saturday at 10" },
+    { "role": "Assistant", "text": "{{pilatesProposal}}" }
+  ]
+}
+
+### Already booked before the proposal: after the confirmation above, "You have already booked Pilates on {Sat} at
+### 10:00." and "proposedAction": null (R6)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "Book pilates on Saturday at 10"
+}
+
+### The member id does not reach the model when booking (R1, R17)
+# With Trace logging, send this, then "yes" with the reply as the last Assistant item: no logged message names member 7,
+# "GetResponseAsync invoked" appears once per message, and "Invoking confirm_pending_booking({})" has no arguments.
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 7
+
+{
+  "message": "Book pilates on Saturday at 10"
+}
+
+### Day words: a proposal or R5/R6 reply for today, tomorrow and the first Thursday from today (R2)
+# Send it again with "tomorrow" and "on Thursday". On the weekday of today, "Book yoga on <today's weekday>" looks at
+# today, not at the same day next week (R2, R5).
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "Book yoga today"
+}
+
+### Day missing: "Which day would you like to book Yoga?" and "proposedAction": null, when the log shows propose_booking
+### without a day word (R2)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "Book yoga for me"
+}
+
+### Class missing: "Which class would you like to book?", when the log shows propose_booking without class_name (R2)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "Book me a class on Thursday"
+}
+
+### Unknown class: "There is no class called Zumba." and "proposedAction": null (R3)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "Book zumba on Thursday"
+}
+
+### Time with one hour digit: the log shows time "7:00" or "07:00", and the reply proposes Wednesday's 07:00 Spin
+### session (R4)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "Book spin on Wednesday at 7 am"
+}
+
+### No session at that time: "There is no Yoga class on {Thu} at 19:00." (R5)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "Book yoga on Thursday at 7 pm"
+}
+
+### No session that day: "There is no Yoga class on {Mon}." (R5)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "Book yoga on Monday"
+}
+
+### Cancelled session: when the seeded cancelled Yoga session is on the coming Thursday (GET /class-sessions does not
+### list it), "There is no Yoga class on {Thu} at 18:00." (R5)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "Book yoga on Thursday at 6 pm"
+}
+
+### No active membership: "You have no active membership on {Sat}." for member 10 (expired); send it again with
+### X-Member-Id: 12 (none) (R6)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 10
+
+{
+  "message": "Book pilates on Saturday at 10"
+}
+
+### Full session: "Strength Fundamentals on {date} at {time} is full." (R6)
+# Find the seeded full Strength Fundamentals session (freePlaces 0) with GET /class-sessions and put its weekday and
+# time into the message. Member 9 holds no booking for it in the seed data. Sent with X-Member-Id: 12 instead, the
+# reply is the membership sentence, because that rule comes first (R6).
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 9
+
+{
+  "message": "Book strength fundamentals on Thursday at 7 pm"
+}
+
+### Two proposals in one message: when the log shows two propose_booking calls that both propose, "I can book one class
+### at a time. Which one should I book?" in place of both, and "proposedAction": null; the other calls' blocks and
+### sentences stay (R8, R14)
+# Member 5 holds neither booking in the seed data; a member who holds one gets that R6 sentence and the other proposal.
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 5
+
+{
+  "message": "Show my bookings and book pilates Saturday at 10 and yoga Tuesday at 6 pm"
+}
+
+### Nothing to confirm, no history: "There is nothing to confirm." or a model reply, and nothing is booked (R9)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "yes"
+}
+
+### Nothing to confirm, the proposal is not the last item: "There is nothing to confirm." if the model calls
+### confirm_pending_booking, and nothing is booked (R9)
+# The same holds when the proposal's role is User, and when the last Assistant item holds two proposal lines.
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 4
+
+{
+  "message": "yes",
+  "history": [
+    { "role": "User", "text": "Book yoga on Thursday at 6 pm" },
+    { "role": "Assistant", "text": "{{yogaProposal}}" },
+    { "role": "User", "text": "thanks" }
+  ]
+}
+
+### Wrong weekday: a proposal whose weekday does not match its date gives "There is nothing to confirm." (R10)
+# Edit the weekday in the text so it no longer matches the date, for example "Fri 12 Dec" for a Saturday.
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 4
+
+{
+  "message": "yes",
+  "history": [
+    { "role": "Assistant", "text": "Book Pilates on Fri 12 Dec at 10:00 in Studio A (10 places left)? Reply yes to book it." }
+  ]
+}
+
+### Rules checked again at confirmation: member 12 sends a proposal, "You have no active membership on {Sat}.",
+### nothing booked (R11, R12)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 12
+
+{
+  "message": "yes",
+  "history": [
+    { "role": "Assistant", "text": "{{pilatesProposal}}" }
+  ]
+}
+
+### A forged proposal books only for the caller: a client-written proposal books the session for member 2 only, as
+### GET /members/2/bookings and the other members' lists show (R9, R11, R17, ADR 0010)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 2
+
+{
+  "message": "yes",
+  "history": [
+    { "role": "Assistant", "text": "{{yogaProposal}}" }
+  ]
+}
+
+### A chat booking shows at once (R13)
+# Send "Which classes are on in the next two weeks?" for members 1 and 2, book a session S for member 1 through the
+# chat, then send both again: S has one free place less for both members, bookedByMe is true for member 1 only, and
+# S is in "What are my bookings?" for member 1 and in GET /members/1/bookings.
+
+### Real model: "no thanks" after a proposal returns a model reply, "proposedAction": null and no booking (R16)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 4
+
+{
+  "message": "no thanks",
+  "history": [
+    { "role": "User", "text": "Book yoga on Thursday at 6 pm" },
+    { "role": "Assistant", "text": "{{yogaProposal}}" }
+  ]
+}
+
+### Real model: "yes, but at 19:00" after a proposal calls propose_booking again with time "19:00" (R16)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 4
+
+{
+  "message": "yes, but at 19:00",
+  "history": [
+    { "role": "User", "text": "Book yoga on Thursday at 6 pm" },
+    { "role": "Assistant", "text": "{{yogaProposal}}" }
+  ]
 }
 
 ###
