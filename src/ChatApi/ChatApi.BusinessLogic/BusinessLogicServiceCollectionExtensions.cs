@@ -29,6 +29,7 @@ public static class BusinessLogicServiceCollectionExtensions
         services.AddScoped<IChatToolSet, ChatToolSet>();
         // Every chat tool is offered to the model on every request; add new tools here (ADR 0009).
         services.AddScoped<IChatTool, ListMyBookingsTool>();
+        services.AddScoped<IChatTool, FindClassesTool>();
         services.AddScoped<IBookingService, BookingService>();
         services.AddScoped<IClassSessionService, ClassSessionService>();
         services.AddScoped<IMemberService, MemberService>();

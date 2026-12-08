@@ -9,6 +9,7 @@ namespace ChatApi.Web.Models;
 /// Each block type needs a <see cref="JsonDerivedTypeAttribute"/> here and an arm in <c>WebMappingRegister.MapBlock</c>.
 /// </summary>
 [JsonDerivedType(typeof(ChatBlockResponse<MemberBookingsItemResponse>))]
+[JsonDerivedType(typeof(ChatBlockResponse<ClassSessionsItemResponse>))]
 public abstract record ChatBlockResponse(
     // The serializer writes a derived type's properties first; this keeps "kind" before "items".
     [property: JsonPropertyOrder(-1)] ChatBlockKind Kind);

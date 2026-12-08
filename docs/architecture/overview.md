@@ -7,7 +7,7 @@ date: 2026-12-08
 
 ## Purpose and Scope
 
-ChatApi is a learning playground: a .NET Web API that connects to an AI chat model which will later perform actions in a sample gym ERP domain (members, memberships, classes, bookings). Today it exposes a chat endpoint that forwards the conversation to a chat model and returns its reply, plus endpoints to search class sessions and to list and create a member's bookings. Through a tool (`list_my_bookings`), the model can list the calling member's own bookings; it cannot yet find classes, book a class or cancel a booking. The API is used by a developer through HTTP requests (the `.http` files); there is no user interface, no real authentication (chat requests name the caller in an `X-Member-Id` header that proves nothing) and no production deployment. It is not a product and holds only fictional data.
+ChatApi is a learning playground: a .NET Web API that connects to an AI chat model which will later perform actions in a sample gym ERP domain (members, memberships, classes, bookings). Today it exposes a chat endpoint that forwards the conversation to a chat model and returns its reply, plus endpoints to search class sessions and to list and create a member's bookings. Through tools, the model can list the calling member's own bookings (`list_my_bookings`) and find class sessions with their free places (`find_classes`); it cannot yet book a class or cancel a booking. The API is used by a developer through HTTP requests (the `.http` files); there is no user interface, no real authentication (chat requests name the caller in an `X-Member-Id` header that proves nothing) and no production deployment. It is not a product and holds only fictional data.
 
 ## Constraints and Principles
 
@@ -72,7 +72,10 @@ ChatApi is one ASP.NET Core process. It stores the gym data in a local SQLite fi
 
 ## Known Gaps
 
-* The chat can only list the caller's bookings. Finding classes, booking a class and cancelling a booking through the chat are not built yet; the system prompt tells the model to say so.
+* The chat can list the caller's bookings and find classes. Booking a class and cancelling a booking through the chat are not built yet; the system prompt tells the model to say so.
+* `find_classes` counts its day range in UTC days from today, and weekday names such as "Thursday" are not resolved to dates; both wait for the gym time zone (`chat-book-class`).
+* `qwen3:8b` does not reliably follow the prompt for a weekday: for "Is there yoga on Thursday?" it sent its own day range and no class name instead of leaving the days out.
+* No class-session cache: every `find_classes` run reads the sessions from SQLite.
 * No real authentication. The REST routes take the member id from the route ([ADR-0003](../adr/0003-expose-member-bookings-and-class-session-search-through-business-logic-services.md) follow-ups). Chat takes it from the `X-Member-Id` header, a stand-in that proves nothing and is acceptable only while the API has no authentication. The ADR that introduces real authentication supersedes [ADR-0007](../adr/0007-identify-the-chat-caller-through-an-x-member-id-authentication-scheme.md) and removes the header scheme.
 * The client controls the chat history and can invent assistant turns. Acceptable while chat tools only read data; it must be revisited before tools act for a member ([ADR-0005](../adr/0005-call-a-local-ollama-model-through-microsoft-extensions-ai.md)).
 * No gym time-zone setting. The membership check compares the `DateOnly` membership range with the session's UTC date, which can be off by a day near local midnight ([ADR-0003](../adr/0003-expose-member-bookings-and-class-session-search-through-business-logic-services.md)).

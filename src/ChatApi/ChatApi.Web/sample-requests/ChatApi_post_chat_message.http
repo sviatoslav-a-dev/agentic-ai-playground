@@ -10,6 +10,10 @@
 # "GetResponseAsync invoked" appears exactly once (R7); "GetResponseAsync completed" and "Invoking list_my_bookings"
 # show the tool calls and their scope. The log does not contain the tool schema: ChatOptions.Tools is not logged.
 # Compare the items with GET /members/{memberId}/bookings for the same member (ChatApi_member_bookings.http).
+# The chat can also find classes with the find_classes tool (chat-find-classes spec). "Invoking find_classes" in the
+# Trace log shows the class_name, from_day and to_day the model sent. Compare the items with
+# GET /class-sessions?from=&to= for the same window: from now (or 00:00 UTC of today + from_day, if later) to
+# 00:00 UTC of the day after today + to_day. Criteria that need a scripted model answer are not in this file.
 
 ### A single message: 200 with a model reply, "blocks": [] and "proposedAction": null (R1, R5)
 POST {{ChatApi_HostAddress}}/chat/message/
@@ -303,6 +307,122 @@ X-Member-Id: 7
 
 {
   "message": "What are my bookings?"
+}
+
+### Classes, default range: 200, one ClassSessions block with the sessions from now to 00:00 UTC of today + 7,
+### "There are N classes from {today} to {today + 6}." and "proposedAction": null (R1, R2, R3, R5, R7)
+# Each item has exactly className, startsAt, endsAt, room, trainerName, capacity, freePlaces, isFull and bookedByMe;
+# times are UTC; items are ordered by startsAt, then className; the body has no classSessionId, gymClassId,
+# bookingId or memberId (R5).
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "What classes are on this week?"
+}
+
+### One class: every item is Yoga, "There are N Yoga classes from {today} to {today + 6}." (R4, R7)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "Any yoga this week?"
+}
+
+### Unknown class: 200, "items": [], "There is no class called Zumba." (R4, R7)
+# If the log shows that the model sent no class_name, send it again.
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "Is there Zumba?"
+}
+
+### Tomorrow only: the sessions on tomorrow's UTC date, "There are N classes on {tomorrow}." (R2, R3, R7)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "What's on tomorrow?"
+}
+
+### Next week: the sessions from 00:00 UTC of today + 7 to 00:00 UTC of today + 14, with the matching sentence (R2, R7)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "What's on next week?"
+}
+
+### A weekday: the model leaves the days out, so Yoga in the default range (R11)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "Is there yoga on Thursday?"
+}
+
+### Any yoga: Yoga in the default range (R4, R11)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "Any yoga classes?"
+}
+
+### Excluded sessions and full session: when the log shows from_day 0 and to_day 13, the seeded cancelled Yoga session
+### is not listed, no startsAt is before now, and the full Strength Fundamentals session has capacity 8,
+### freePlaces 0 and isFull true (R3, R6)
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "Which classes are on in the next two weeks?"
+}
+
+### Booked by me: send for member 1 and then for member 12, and compare bookedByMe for the same session (R6)
+# Find member 1's upcoming bookings with GET /members/1/bookings in ChatApi_member_bookings.http.
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 12
+
+{
+  "message": "What classes are on this week?"
+}
+
+### A new booking is shown at once (R8)
+# Send "What classes are on this week?" for members 1 and 2, book a session S for member 2 with
+# POST /members/2/bookings in ChatApi_member_bookings.http, then send both again: S has one free place less for
+# both members, and bookedByMe is true for member 2 only.
+
+### Bookings and classes in one message: a MemberBookings block, then a ClassSessions block, and the two sentences
+### one per line (R9)
+# If the log shows that the model made only one call, send it again.
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 1
+
+{
+  "message": "Show my bookings and this week's classes"
+}
+
+### The member id does not reach the model when finding classes (R1, R12)
+# With Trace logging, no logged message names member 7, and the logged find_classes call has only class_name,
+# from_day and to_day.
+POST {{ChatApi_HostAddress}}/chat/message/
+Content-Type: application/json
+X-Member-Id: 7
+
+{
+  "message": "What classes are on this week?"
 }
 
 ###

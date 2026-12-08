@@ -21,8 +21,11 @@ public sealed class ChatService(IChatClient chatClient, IChatToolSet toolSet, IL
         memberships in a friendly and concise way.
         You can show the member their own bookings with the list_my_bookings tool: use scope "upcoming" for future
         bookings, "past" for earlier or attended classes, and "all" for both.
-        You cannot find classes, book a class or cancel a booking. When asked to, say so plainly and do not pretend that
-        you did it.
+        You can show the classes on offer with the find_classes tool. Use class_name only when the member names a class.
+        Leave out from_day and to_day unless the member names a relative period such as today, tomorrow or next week.
+        Days count from today: tomorrow is from_day 1 and to_day 1, next week is from_day 7 and to_day 13. When the member
+        names a weekday, leave the days out.
+        You cannot book a class or cancel a booking. When asked to, say so plainly and do not pretend that you did it.
         """;
 
     private const string ModelUnavailableReason =

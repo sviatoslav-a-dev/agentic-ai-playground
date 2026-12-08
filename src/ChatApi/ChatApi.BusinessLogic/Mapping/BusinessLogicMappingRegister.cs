@@ -41,5 +41,16 @@ public sealed class BusinessLogicMappingRegister : IRegister
             .Map(dest => dest.ClassName, src => src.GymClass.Name)
             .Map(dest => dest.TrainerName, src => src.Trainer.FirstName + " " + src.Trainer.LastName)
             .Map(dest => dest.FreePlaces, src => Math.Max(0, src.Capacity - src.Bookings.Count));
+
+        // The chat item takes the session's fields without its ids (R5, ADR 0008); full means no free place (R6).
+        config.NewConfig<MemberClassSession, ClassSessionsItem>()
+            .Map(dest => dest.ClassName, src => src.Session.ClassName)
+            .Map(dest => dest.StartsAt, src => src.Session.StartsAt)
+            .Map(dest => dest.EndsAt, src => src.Session.EndsAt)
+            .Map(dest => dest.Room, src => src.Session.Room)
+            .Map(dest => dest.TrainerName, src => src.Session.TrainerName)
+            .Map(dest => dest.Capacity, src => src.Session.Capacity)
+            .Map(dest => dest.FreePlaces, src => src.Session.FreePlaces)
+            .Map(dest => dest.IsFull, src => src.Session.FreePlaces == 0);
     }
 }

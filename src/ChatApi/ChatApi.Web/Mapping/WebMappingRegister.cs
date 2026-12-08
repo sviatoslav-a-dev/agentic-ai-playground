@@ -28,6 +28,7 @@ public sealed class WebMappingRegister : IRegister
         config.NewConfig<ChatHistoryItem, ChatTurn>()
             .Map(dest => dest.Role, src => Enum.Parse<ChatTurnRole>(src.Role));
         config.NewConfig<MemberBookingsItem, MemberBookingsItemResponse>();
+        config.NewConfig<ClassSessionsItem, ClassSessionsItemResponse>();
         // Mapster's Include cannot map to the abstract ChatBlockResponse, so MapBlock picks the response type.
         config.NewConfig<ChatBlock, ChatBlockResponse>()
             .MapWith(block => MapBlock(config, block));
@@ -46,6 +47,8 @@ public sealed class WebMappingRegister : IRegister
     {
         ChatBlock<MemberBookingsItem> bookings => new ChatBlockResponse<MemberBookingsItemResponse>(
             bookings.Kind, new Mapper(config).Map<List<MemberBookingsItemResponse>>(bookings.Items)),
+        ChatBlock<ClassSessionsItem> sessions => new ChatBlockResponse<ClassSessionsItemResponse>(
+            sessions.Kind, new Mapper(config).Map<List<ClassSessionsItemResponse>>(sessions.Items)),
         _ => throw new InvalidOperationException($"No response mapping for the chat block type {block.GetType().Name}."),
     };
 }

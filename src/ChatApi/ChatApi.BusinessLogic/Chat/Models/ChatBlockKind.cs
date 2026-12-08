@@ -8,4 +8,7 @@ public enum ChatBlockKind
 {
     /// <summary>The caller's bookings; the items are <see cref="MemberBookingsItem"/>s (R4).</summary>
     MemberBookings,
+
+    /// <summary>Class sessions found by <c>find_classes</c>; the items are <see cref="ClassSessionsItem"/>s (R5).</summary>
+    ClassSessions,
 }
