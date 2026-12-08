@@ -2,7 +2,8 @@
 status: approved
 date: 2026-12-08
 owner: Sviatoslav.A
-adrs: [ADR-0003, ADR-0005, ADR-0007, ADR-0008]
+tech-design: tech-design.md
+adrs: [ADR-0003, ADR-0005, ADR-0007, ADR-0008, ADR-0009]
 ---
 
 # Chat: list my bookings
@@ -244,10 +245,10 @@ None.
 ## Related
 
 * [ADR-0003](../../adr/0003-expose-member-bookings-and-class-session-search-through-business-logic-services.md): services take the member id as a parameter; the booking statuses.
-* [ADR-0005](../../adr/0005-call-a-local-ollama-model-through-microsoft-extensions-ai.md): the chat model call, the client-sent history, and the rule that `ChatService` depends only on `IChatClient`.
+* [ADR-0005](../../adr/0005-call-a-local-ollama-model-through-microsoft-extensions-ai.md): the chat model call and the client-sent history.
 * [ADR-0007](../../adr/0007-identify-the-chat-caller-through-an-x-member-id-authentication-scheme.md): the caller comes from `X-Member-Id`; no tool schema or model message contains the member id.
 * [ADR-0008](../../adr/0008-return-chat-data-blocks-and-proposed-actions-beside-a-short-text-reply.md): the response shape with `blocks` and `proposedAction`, and the no-internal-ids rule.
 * [chat-member-context spec](../chat-member-context/spec.md): the caller identification and the response shape this feature fills; it handed over the tool plumbing, the one-sentence-per-line reply and the 503 for tool failures.
 * [Brainstorm: chat gym actions](../[brainstorm]-chat-gym-actions/brainstorm.md): the source of this feature and the later ones.
-* ADR candidate: tool calling in the chat. It covers `UseFunctionInvocation()`, ending the loop after the last call of a batch so that every call in one model response runs (R6, R7), running calls one after another, turning the model's reasoning off, whether to adopt Microsoft Agent Framework (deferred by ADR-0005), and how `ChatService` reaches the tools and `IBookingService` given ADR-0005's rule that it depends only on `IChatClient`.
+* [ADR-0009](../../adr/0009-run-chat-tools-through-function-invocation-middleware-that-stops-after-one-batch.md): tool calling through function-invocation middleware that stops after the last call of a batch (R6, R7), calls run one after another, tools built per request from a scoped tool set bound to the caller (R11), unexpected tool errors end the turn (R9), and thinking turned off.
 * Input for `chat-find-classes`: the gym time zone was not added here and moves to that feature.
