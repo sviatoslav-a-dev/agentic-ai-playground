@@ -1,5 +1,5 @@
 ---
-status: approved
+status: implemented
 date: 2026-12-08
 owner: Sviatoslav.A
 tech-design: tech-design.md
@@ -44,6 +44,7 @@ A member who chats through `POST /chat/message` cannot ask about their own booki
 | R9 | When a tool fails unexpectedly (for example a database error, or the member no longer exists when the tool runs), the response must be 503 `ProblemDetails` with `detail` "The assistant could not complete the request. Try again later." The body must contain no id and no exception text. |
 | R10 | The assistant must tell the member that it can show their bookings, and must say plainly that it cannot find classes, book a class or cancel a booking when asked to. |
 | R11 | Nothing sent to the model may contain the member id: not the messages and not the tool schema. |
+| R12 | When the model calls a tool that does not exist, or sends an argument that cannot be bound to the tool's parameters (for example `scope` as a number), the response must be the R9 503 with the same `detail`, and no id or exception text in the body. The model must not be called again. |
 
 ## Acceptance Criteria
 
@@ -151,11 +152,23 @@ The criteria use the seeded sample data (members 1 to 9 have bookings, member 12
 * **When** the message is sent for member 1
 * **Then** the status is 503 with a `ProblemDetails` body whose `detail` is "The assistant could not complete the request. Try again later.", and the body contains no id and no exception text
 
+### Unknown tool (R12)
+
+* **Given** the model answers with a call of a tool that does not exist, `cancel_booking`
+* **When** the message is sent for member 1
+* **Then** the status is 503 with a `ProblemDetails` body whose `detail` is "The assistant could not complete the request. Try again later.", the body contains no id and no exception text, and the model was called once
+
+### Unbindable argument (R12)
+
+* **Given** the model answers with `list_my_bookings(scope: 5)`
+* **When** the message is sent for member 1
+* **Then** the status is 503 with the same `ProblemDetails` body as for an unknown tool, and the model was called once
+
 ### The member id does not reach the model (R1, R11)
 
 * **Given** the chat client's logging is set to `Trace` and the model host is running
 * **When** `POST /chat/message` is sent with `X-Member-Id: 7` and `{ "message": "What are my bookings?" }`
-* **Then** the logged request to the model contains no member id: the `list_my_bookings` schema has only the `scope` argument, and no message names member 7
+* **Then** the `Trace` log, which shows the messages, the tool calls and their arguments, has no message that names member 7; and the `list_my_bookings` schema has only the `scope` argument and no member id, checked by inspecting the schema the tool exposes
 
 ### Real model picks the tool (R1, R2, R8, R10)
 
@@ -226,7 +239,7 @@ Tool offered to the model:
 }
 ```
 
-The 503 response for a model failure is unchanged.
+The same 503 response is returned for an unknown tool or an unbindable argument (R12). The 503 response for a model failure is unchanged.
 
 ## Business Rules and Edge Cases
 
@@ -234,7 +247,7 @@ The 503 response for a model failure is unchanged.
 * The scope selects by session start only; the booking's status decides only whether it is cancelled and therefore left out.
 * `scope` values are matched exactly. Anything other than `upcoming`, `past` or `all`, including an empty string, means `upcoming`.
 * The sentence count is the number of items in that call's block.
-* With several tool calls, the response is complete only if every call succeeds. If one call fails unexpectedly, the whole response is the R9 503.
+* With several tool calls, the response is complete only if every call succeeds. If one call fails unexpectedly, is a call of an unknown tool, or has an argument that cannot be bound, the whole response is the R9 503, with no partial reply.
 * The member is the caller identified by `X-Member-Id`, never a value from the message, the history or a tool argument.
 * Lists never go back to the model: the client keeps only `response` in the history, and the model is not called again after the tool runs.
 
@@ -250,5 +263,5 @@ None.
 * [ADR-0008](../../adr/0008-return-chat-data-blocks-and-proposed-actions-beside-a-short-text-reply.md): the response shape with `blocks` and `proposedAction`, and the no-internal-ids rule.
 * [chat-member-context spec](../chat-member-context/spec.md): the caller identification and the response shape this feature fills; it handed over the tool plumbing, the one-sentence-per-line reply and the 503 for tool failures.
 * [Brainstorm: chat gym actions](../[brainstorm]-chat-gym-actions/brainstorm.md): the source of this feature and the later ones.
-* [ADR-0009](../../adr/0009-run-chat-tools-through-function-invocation-middleware-that-stops-after-one-batch.md): tool calling through function-invocation middleware that stops after the last call of a batch (R6, R7), calls run one after another, tools built per request from a scoped tool set bound to the caller (R11), unexpected tool errors end the turn (R9), and thinking turned off.
+* [ADR-0009](../../adr/0009-run-chat-tools-through-function-invocation-middleware-that-stops-after-one-batch.md): tool calling through function-invocation middleware that stops after the last call of a batch (R6, R7), calls run one after another, tools built per request from a scoped tool set bound to the caller (R11), unexpected tool errors and unknown tool calls end the turn (R9, R12), and thinking turned off.
 * Input for `chat-find-classes`: the gym time zone was not added here and moves to that feature.

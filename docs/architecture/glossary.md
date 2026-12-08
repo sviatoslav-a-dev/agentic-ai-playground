@@ -38,4 +38,4 @@ Terms used in the specs, the API and the code. Where the code uses a different n
 | System prompt | The fixed instructions that start every conversation sent to the model. Clients cannot change it. | `ChatService.SystemPrompt` |
 | Turn | One message in a conversation, from the user or from the assistant. | `ChatTurn`, `ChatTurnRole` |
 | History | The earlier turns of a conversation, oldest first, which the client sends with every new message. At most 20. | `ChatMessageRequest.History` |
-| Tool | A service the model is allowed to call to read or change gym data. Planned, not built. | |
+| Tool | A function the model can ask the server to run for the calling member, such as `list_my_bookings`. Its results go to the client as a block and a sentence, never back to the model. | `IChatTool`, `ChatToolSet`, [ADR-0009](../adr/0009-run-chat-tools-through-function-invocation-middleware-that-stops-after-one-batch.md) |

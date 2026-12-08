@@ -1,5 +1,6 @@
 using ChatApi.BusinessLogic.Bookings;
 using ChatApi.BusinessLogic.Bookings.Models;
+using ChatApi.BusinessLogic.Chat.Models;
 using ChatApi.BusinessLogic.ClassSessions;
 using ChatApi.BusinessLogic.ClassSessions.Models;
 using ChatApi.DataAccess.Entities;
@@ -30,6 +31,9 @@ public sealed class BusinessLogicMappingRegister : IRegister
             .Map(dest => dest.EndsAt, src => src.ClassSession.EndsAt)
             .Map(dest => dest.Room, src => src.ClassSession.Room)
             .Map(dest => dest.TrainerName, src => src.ClassSession.Trainer.FirstName + " " + src.ClassSession.Trainer.LastName);
+
+        // The chat item has no ids; the other members match by name (R4, ADR 0008).
+        config.NewConfig<MemberBooking, MemberBookingsItem>();
 
         // Bookings must hold only the live (non-cancelled) bookings; IClassSessionRepository.SearchBookableAsync loads them that way.
         config.NewConfig<ClassSession, ClassSessionSummary>()

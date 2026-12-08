@@ -1,5 +1,5 @@
 ---
-status: approved
+status: implemented
 date: 2026-12-08
 spec: spec.md
 adrs: [ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0008, ADR-0009]
@@ -194,7 +194,7 @@ No schema change. No migration, and no seed-data change.
 | Reading the bookings throws (for example a database error) | The tool wraps the exception in `ChatToolException`, the middleware rethrows it, and `ChatService` returns `ChatResult.ToolFailed`; no later call of the batch runs | 503 `ProblemDetails`, R9 detail, no id or exception text (R9) |
 | The member no longer exists when the tool runs | `GetMemberBookingsAsync` returns `NotFound`, the tool throws `ChatToolException`, and the result is `ToolFailed` | 503, R9 detail (R9) |
 | The model calls an unknown tool | `TerminateOnUnknownCalls` ends the loop, the call has no output, and the result is `ToolFailed` | 503, R9 detail (spec gap, see Risks) |
-| The model sends an argument that cannot be bound (for example `scope` as a number) | The binding exception is rethrown because `MaximumConsecutiveErrorsPerRequest` is 0. It is not a `ChatToolException`, so `ChatService` must also treat any exception raised after the model returned tool calls as `ToolFailed` (see Risks) | 503, R9 detail (spec gap) |
+| The model sends an argument that cannot be bound (for example `scope` as a number) | Binding runs inside the invoker, which wraps the exception in a `ChatToolException` (see the Deviation in Tasks). The middleware rethrows it because `MaximumConsecutiveErrorsPerRequest` is 0, and `ChatService` returns `ChatResult.ToolFailed` | 503, R9 detail (spec gap) |
 | `scope` is missing, empty or unknown | Treated as `upcoming` | 200 (R2) |
 | No booking matches | A `MemberBookings` block with `items: []` and the "no" sentence | 200 (R4, R5) |
 | The caller cancels the request | `OperationCanceledException` is rethrown, as today | n/a |
@@ -231,16 +231,22 @@ All tests are manual: requests in `ChatApi_post_chat_message.http` against the s
 
 ## Tasks
 
-- [ ] Add `Chat/Models/MemberBookingsItem.cs`, `Chat/Models/ChatBlockKinds.cs` and `Chat/Models/ChatToolOutput.cs`, and declare `MemberBooking` → `MemberBookingsItem` in `Mapping/BusinessLogicMappingRegister.cs`. Build. (R4)
-- [ ] Add `Chat/Models/ChatToolException.cs`, add `ToolFailed` to `Chat/Models/ChatOutcome.cs`, and add `ChatResult.ToolFailed` to `Chat/Models/ChatResult.cs`. Build. (R9)
-- [ ] Add `Chat/Models/ChatToolRun.cs`, `Chat/IChatToolSet.cs` and `Chat/ChatToolSet.cs` with `list_my_bookings`: scope parsing, filter bounds, `past` reversal, mapping, sentences, failure wrapping and the schema enum. Register `IChatToolSet` as scoped in `BusinessLogicServiceCollectionExtensions.cs`. Build. (R1, R2, R3, R4, R5, R9, R11)
-- [ ] In `AddChatModel` (`BusinessLogicServiceCollectionExtensions.cs`), add `UseFunctionInvocation` with the batch-aware invoker, sequential calls, `MaximumConsecutiveErrorsPerRequest = 0` and `TerminateOnUnknownCalls = true`. Add `ConfigureOptions` with the reasoning default, in the pipeline order given above. Build. (R6, R7, R9)
-- [ ] Change `Chat/ChatService.cs`: inject `IChatToolSet`, create the run, pass the tools, use the new system prompt, build the reply from the outputs or the model text, and handle `ToolFailed` (the exception, a call without output, an exception after tool calls). Build, start the app, and send "Hello" and "What are my bookings?" for member 1. (R5, R6, R7, R8, R9, R10, R11)
-- [ ] Add `Models/MemberBookingsItemResponse.cs`, and the item rules in `Mapping/WebMappingRegister.cs` (the `MemberBookingsItem` pair and the `ChatBlock` rule that maps items by runtime type). Update the doc comment of `Controllers/ChatController.cs`. Build, start the app (`config.Compile()` runs), and check that a booking reply has the six item fields and no ids. (R4, R9)
-- [ ] Update `sample-requests/ChatApi_post_chat_message.http`: one request per Test Plan entry that can be sent, and the header comment on the `Trace` log. (R1–R11)
-- [ ] Build the solution: `dotnet build src/ChatApi/ChatApi.slnx` succeeds with nullable warnings as errors.
-- [ ] Schema check: `dotnet ef migrations has-pending-model-changes --project src/ChatApi/ChatApi.DataAccess --startup-project src/ChatApi/ChatApi.Web` reports no changes, and no migration is added.
-- [ ] Review checks from the ADR Confirmation sections:
+- [x] Add `Chat/Models/MemberBookingsItem.cs`, `Chat/Models/ChatBlockKinds.cs` and `Chat/Models/ChatToolOutput.cs`, and declare `MemberBooking` → `MemberBookingsItem` in `Mapping/BusinessLogicMappingRegister.cs`. Build. (R4)
+- [x] Add `Chat/Models/ChatToolException.cs`, add `ToolFailed` to `Chat/Models/ChatOutcome.cs`, and add `ChatResult.ToolFailed` to `Chat/Models/ChatResult.cs`. Build. (R9)
+  - Deviation (review after implementation): `ChatToolException` lives in `ChatApi.BusinessLogic/Exceptions/` (namespace `ChatApi.BusinessLogic.Exceptions`), not in `Chat/Models/`. Requested by the user.
+- [x] Add `Chat/Models/ChatToolRun.cs`, `Chat/IChatToolSet.cs` and `Chat/ChatToolSet.cs` with `list_my_bookings`: scope parsing, filter bounds, `past` reversal, mapping, sentences, failure wrapping and the schema enum. Register `IChatToolSet` as scoped in `BusinessLogicServiceCollectionExtensions.cs`. Build. (R1, R2, R3, R4, R5, R9, R11)
+  - Deviation: the `scope` enum is set by a private `DelegatingAIFunction` subclass (now in `ChatTools/ListMyBookingsTool.cs`) that overrides `JsonSchema` with the schema above, not through `AIFunctionFactoryOptions.JsonSchemaCreateOptions`. In Microsoft.Extensions.AI 11.0.1 the `TransformSchemaNode` callback gets no parameter name for a lambda parameter, so the factory schema stayed `{"type":["string","null"],"default":null}`, as a scripted check of the request on the wire showed. Binding still uses the factory-made function with a plain string. Agreed with the user during `/implement`.
+  - Deviation (review after implementation): each tool is its own scoped class implementing `IChatTool` (`AIFunction CreateFunction(ChatRequestContext context, ChatToolRun run)`) in `Chat/ChatTools/`. `ListMyBookingsTool` holds everything specific to `list_my_bookings`: name, description, schema, scope rules, filter, mapping and sentences. `ChatToolSet` depends on `IEnumerable<IChatTool>` and only builds the run. The tools are registered as scoped in `ConfigureBusinessLogic`. Requested by the user for single responsibility.
+- [x] In `AddChatModel` (`BusinessLogicServiceCollectionExtensions.cs`), add `UseFunctionInvocation` with the batch-aware invoker, sequential calls, `MaximumConsecutiveErrorsPerRequest = 0` and `TerminateOnUnknownCalls = true`. Add `ConfigureOptions` with the reasoning default, in the pipeline order given above. Build. (R6, R7, R9)
+  - Deviation: the invoker also wraps every exception from `AIFunction.InvokeAsync`, except a `ChatToolException` and a cancellation by the caller, in a `ChatToolException`. Argument binding runs inside `InvokeAsync`, and when the middleware rethrows, the model response is lost, so `ChatService` cannot see that tool calls came back. Wrapping in the invoker is the only reliable signal, and an unbindable argument becomes `ToolFailed` (R9 503). Agreed with the user during `/implement`.
+- [x] Change `Chat/ChatService.cs`: inject `IChatToolSet`, create the run, pass the tools, use the new system prompt, build the reply from the outputs or the model text, and handle `ToolFailed` (the exception, a call without output, an exception after tool calls). Build, start the app, and send "Hello" and "What are my bookings?" for member 1. (R5, R6, R7, R8, R9, R10, R11)
+- [x] Add `Models/MemberBookingsItemResponse.cs`, and the item rules in `Mapping/WebMappingRegister.cs` (the `MemberBookingsItem` pair and the `ChatBlock` rule that maps items by runtime type). Update the doc comment of `Controllers/ChatController.cs`. Build, start the app (`config.Compile()` runs), and check that a booking reply has the six item fields and no ids. (R4, R9)
+  - Deviation (review after implementation): blocks are typed. `ChatBlockKinds` is replaced by the enum `ChatBlockKind`. `ChatBlock` is an abstract record with `Kind`, and `ChatBlock<TItem>` adds `IReadOnlyList<TItem> Items`; Web mirrors this with `ChatBlockResponse` and `ChatBlockResponse<TItem>`, serialized by runtime type through `[JsonDerivedType]`, with `kind` written first. The JSON is unchanged. The Type→Type table is gone: `WebMappingRegister` maps `ChatBlock` with `MapWith` and a typed switch, one arm per block type, and an unknown block type throws `InvalidOperationException`. Mapster 10.0.14 `Include` could not be used: with an abstract or record base it fails at `Compile()` or does not dispatch. Requested and chosen by the user.
+- [x] Update `sample-requests/ChatApi_post_chat_message.http`: one request per Test Plan entry that can be sent, and the header comment on the `Trace` log. (R1–R11)
+  - Deviation: the `Trace` log of `LoggingChatClient` does not contain the tool schema, because `ChatOptions.Tools` is not serialized. It shows the messages, the tool calls and their arguments. The header comment says so, and the R1/R11 schema check is a one-off scratch program that prints the tool's `JsonSchema`, plus code review. Agreed with the user during `/implement`.
+- [x] Build the solution: `dotnet build src/ChatApi/ChatApi.slnx` succeeds with nullable warnings as errors.
+- [x] Schema check: `dotnet ef migrations has-pending-model-changes --project src/ChatApi/ChatApi.DataAccess --startup-project src/ChatApi/ChatApi.Web` reports no changes, and no migration is added.
+- [x] Review checks from the ADR Confirmation sections:
   - ADR-0009:
     - The function-invocation middleware and the reasoning default are configured only in the `IChatClient` registration, and `ChatService` uses no provider types.
     - No tool sets `Terminate`, and concurrent invocation is off.
@@ -252,8 +258,9 @@ All tests are manual: requests in `ChatApi_post_chat_message.http` against the s
   - ADR-0005: no provider type outside the `IChatClient` registration; no API key in a committed file; `ChatModelOptions` still validated on start.
   - ADR-0003, ADR-0006: the tool passes the member id as a parameter to `IBookingService`; BusinessLogic reaches data only through repositories.
   - ADR-0002, ADR-0004: Web uses no DataAccess types and no Microsoft.Extensions.AI types; mapping uses the injected config, with no static `Adapt` or `GlobalSettings`.
-- [ ] Run the whole Test Plan, and note each criterion that could only be checked by review.
-- [ ] Update the docs:
+- [x] Run the whole Test Plan, and note each criterion that could only be checked by review.
+  - The real-model requests passed against the seeded database, and every block matched `GET /members/{memberId}/bookings`. The criteria marked "checked by code review" (identical calls, text beside a call, tool failure, session in progress, missing, empty or unknown scope) and the schema check were run with a throwaway scripted program: the real `ConfigureBusinessLogic` pipeline against a fake OpenAI-compatible server and a fake `IBookingService`. It is not committed. Left to the user: R8 model failure with the real host stopped.
+- [x] Update the docs:
   - `docs/architecture/overview.md`:
     - Purpose and Scope: the model can now list the caller's bookings through a tool.
     - Technology Stack: the chat row mentions function invocation (ADR-0009).
